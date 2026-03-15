@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Empik Minigames</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{min-height:100vh;background:#e8ddd0;font-family:'Courier New',monospace;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.container{text-align:center;padding:40px 20px;max-width:800px}
+h1{font-size:3em;margin-bottom:5px}
+h1 .empik{color:#e63946}
+h1 .mini{color:#f0c040}
+.subtitle{color:#605040;font-size:1em;margin-bottom:40px}
+.games{display:flex;gap:30px;justify-content:center;flex-wrap:wrap}
+.card{background:#fff;border:3px solid #8B5E3C;border-radius:12px;padding:25px 20px;width:320px;cursor:pointer;transition:transform 0.15s,box-shadow 0.15s;text-decoration:none;color:#302020;display:block}
+.card:hover{transform:translateY(-6px);box-shadow:0 8px 20px rgba(0,0,0,0.15);border-color:#e63946}
+.card-num{font-size:2.5em;font-weight:bold;color:#f0c040;margin-bottom:5px}
+.card-title{font-size:1.3em;font-weight:bold;color:#e63946;margin-bottom:8px}
+.card-desc{font-size:0.85em;color:#605040;line-height:1.5;margin-bottom:12px}
+.card-tag{display:inline-block;background:#e63946;color:#fff;padding:3px 10px;border-radius:4px;font-size:0.75em;font-weight:bold;margin:2px}
+.card-tag.gold{background:#f0c040;color:#302020}
+.footer{margin-top:50px;color:#a09080;font-size:0.75em}
+</style>
+</head>
+<body>
+<div class="container">
+  <h1><span class="empik">Empik</span> <span class="mini">Minigames</span></h1>
+  <p class="subtitle">Wybierz minigrę i baw się dobrze!</p>
+  <div class="games">
+    <a class="card" href="empik-quest.html">
+      <div class="card-num">1</div>
+      <div class="card-title">EMPIK QUEST</div>
+      <div class="card-desc">Platformówka w sklepie Empik! Skacz po półkach, zbieraj książki do koszyka i dotrzyj do kasy. Unikaj rozpraszaczy i megafonów spamu.</div>
+      <span class="card-tag">Platformówka</span>
+      <span class="card-tag gold">5 poziomów</span>
+    </a>
+    <a class="card" href="empik-dash.html">
+      <div class="card-num">2</div>
+      <div class="card-title">EMPIK DASH</div>
+      <div class="card-desc">Szalony Koszyk! Jedź koszykiem po sklepie, zbieraj książki i uciekaj przed ochroniarzami. Dopalacz, drift i wyścig z czasem!</div>
+      <span class="card-tag">Jazda z góry</span>
+      <span class="card-tag gold">5 poziomów</span>
+    </a>
+  </div>
+  <p class="footer">Empik Minigames — konkurs Empik 2026</p>
+</div>
+</body>
+</html>
