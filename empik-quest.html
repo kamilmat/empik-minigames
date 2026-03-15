@@ -143,7 +143,6 @@ function updateCam(t,lw,lh){
 // ============================================================
 // PLATFORM — clean wooden shelves
 // ============================================================
-const bookSpineColors=['#c0392b','#8e44ad','#2980b9','#27ae60','#d4a017','#e67e22','#1abc9c','#e63946','#6c3483','#2e86c1'];
 class Platform {
   constructor(x,y,w,h,color,moving){
     this.x=x;this.y=y;this.w=w;this.h=h;
@@ -163,31 +162,16 @@ class Platform {
   }
   draw(cx){
     cx.save();
-    // Main shelf body
-    fRect(cx,this.x,this.y,this.w,this.h,CFG.C.shelf,CFG.C.outline);
-    // Top surface highlight
-    cx.fillStyle=CFG.C.platTop;cx.fillRect(this.x+2,this.y+1,this.w-4,3);
-    // Bottom shadow
-    cx.fillStyle='rgba(0,0,0,0.2)';cx.fillRect(this.x+2,this.y+this.h-3,this.w-4,2);
-    // Book spines on thin platforms
-    if(this.h<=30&&this.w>50){
-      let bx=this.x+4;
-      while(bx<this.x+this.w-8){
-        const bwid=3+prand(bx*11+this.cseed)*4;
-        const bci=Math.floor(prand(bx*7+this.cseed)*bookSpineColors.length);
-        const bh=this.h-6;
-        cx.fillStyle=bookSpineColors[bci];
-        cx.fillRect(bx,this.y+3,bwid,bh);
-        cx.strokeStyle=CFG.C.outline;cx.lineWidth=1;cx.strokeRect(bx,this.y+3,bwid,bh);
-        bx+=bwid+1;
-      }
-    }
-    // Shelf brackets (decorative)
-    if(this.h<=30&&this.w>80){
-      cx.fillStyle=CFG.C.shelfDark;
-      cx.fillRect(this.x+8,this.y+this.h,3,8);
-      cx.fillRect(this.x+this.w-11,this.y+this.h,3,8);
-    }
+    const isMoving=!!this.moving;
+    const fill=isMoving?CFG.C.platLight:CFG.C.shelf;
+    // Main solid block
+    fRect(cx,this.x,this.y,this.w,this.h,fill,CFG.C.outline);
+    // Top highlight strip
+    cx.fillStyle=isMoving?'#a89070':CFG.C.platTop;
+    cx.fillRect(this.x+2,this.y+2,this.w-4,3);
+    // Bottom shadow strip
+    cx.fillStyle=CFG.C.shelfDark;
+    cx.fillRect(this.x+2,this.y+this.h-3,this.w-4,2);
     cx.restore();
   }
 }
@@ -692,25 +676,13 @@ function drawShelfLayer(par,den,colDark,colLight,mh,xh){
   for(let i=si;i<si+cnt;i++){
     const r=prand(i+seed);if(r>=den)continue;
     const h=mh+prand(i*7+seed)*(xh-mh),sx=i*bw+ox;
-    // Shelf unit body
+    // Simple solid silhouette — no books, no detail
     ctx.fillStyle=colDark;ctx.fillRect(sx,H-h,bw-6,h);
-    ctx.fillStyle=colLight;ctx.fillRect(sx+2,H-h+2,bw-10,3); // top edge
-    // Book rows
-    const rowH=18;
-    for(let ry=H-h+8;ry<H-10;ry+=rowH+4){
-      // Shelf plank
-      ctx.fillStyle=colLight;ctx.fillRect(sx,ry+rowH,bw-6,3);
-      // Books (solid colored rectangles)
-      let bx2=sx+3;
-      while(bx2<sx+bw-12){
-        const bwid=4+prand(bx2*17+ry*13+seed)*5;
-        const ci=Math.floor(prand(bx2*7+ry*3+seed)*bookSpineColors.length);
-        ctx.globalAlpha=0.35;
-        ctx.fillStyle=bookSpineColors[ci];
-        ctx.fillRect(bx2,ry,bwid,rowH);
-        bx2+=bwid+1;
-      }
-      ctx.globalAlpha=1;
+    // Just a subtle top edge
+    ctx.fillStyle=colLight;ctx.fillRect(sx,H-h,bw-6,2);
+    // A few horizontal shelf planks (subtle)
+    for(let ry=H-h+25;ry<H-10;ry+=28){
+      ctx.fillStyle=colLight;ctx.fillRect(sx,ry,bw-6,2);
     }
   }
 }
