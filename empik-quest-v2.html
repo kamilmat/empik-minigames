@@ -1,0 +1,1426 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>EMPIK QUEST — Księga Przygód</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{width:100%;height:100%;overflow:hidden;background:#e8ddd0}
+canvas{display:block;width:100%;height:100%}
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<script>
+// ============================================================
+// CONFIG
+// ============================================================
+const CFG = {
+  GRAVITY: 0.45, PLAYER_SPEED: 5, PLAYER_JUMP: -13.5,
+  WALL_JUMP_X: 8, WALL_JUMP_Y: -12,
+  DASH_SPEED: 15, DASH_DURATION: 8, DASH_COOLDOWN: 45,
+  MAX_LIVES: 3,
+  C: { bg:'#e8ddd0', shelf:'#8B5E3C', shelfLight:'#A87B52', shelfDark:'#6B4226',
+       plat:'#8B5E3C', platLight:'#A87B52', platTop:'#C4A070',
+       player:'#e63946', playerLight:'#f06070', playerDark:'#b82030',
+       empikRed:'#e63946', empikRedDark:'#b02030',
+       gold:'#f0c040', goldDark:'#c09820',
+       enemy:'#7040b0', enemyDark:'#503080',
+       teal:'#2a9d8f', tealDark:'#1a7060',
+       white:'#ffffff', black:'#2a2030',
+       outline:'#302020', text:'#302020',
+       grass:'#4caf50', grassLight:'#66cc66', grassDark:'#388e3c',
+       page:'#f5f0e0', pageDark:'#d8d0b8' }
+};
+
+// ============================================================
+// CANVAS
+// ============================================================
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+let W, H;
+function resize() { W = canvas.width = innerWidth; H = canvas.height = innerHeight; }
+resize(); addEventListener('resize', resize);
+
+// ============================================================
+// AUDIO
+// ============================================================
+const Audio = (() => {
+  let ac = null;
+  const cooldowns={};
+  function e(){ if(!ac) ac = new (window.AudioContext||window.webkitAudioContext)(); if(ac.state==='suspended') ac.resume(); return ac; }
+  function p(f,t,d,v=0.12,s=0){ try{ const c=e(),o=c.createOscillator(),g=c.createGain(); o.type=t;o.frequency.setValueAtTime(f,c.currentTime); if(s)o.frequency.linearRampToValueAtTime(f+s,c.currentTime+d); g.gain.setValueAtTime(v,c.currentTime);g.gain.exponentialRampToValueAtTime(0.001,c.currentTime+d); o.connect(g);g.connect(c.destination);o.start();o.stop(c.currentTime+d); }catch(x){} }
+  function n(d,v=0.08){ try{ const c=e(),sz=c.sampleRate*d,b=c.createBuffer(1,sz,c.sampleRate),dt=b.getChannelData(0); for(let i=0;i<sz;i++)dt[i]=Math.random()*2-1; const s=c.createBufferSource();s.buffer=b;const g=c.createGain();g.gain.setValueAtTime(v,c.currentTime);g.gain.exponentialRampToValueAtTime(0.001,c.currentTime+d);s.connect(g);g.connect(c.destination);s.start();s.stop(c.currentTime+d); }catch(x){} }
+  // Throttle: only play sound if enough time passed since last play of same type
+  function throttle(name,ms,fn){ const now=Date.now(); if(cooldowns[name]&&now-cooldowns[name]<ms)return; cooldowns[name]=now; fn(); }
+  return {
+    jump(){ p(250,'square',0.12,0.06,500); },
+    wallJump(){ p(350,'square',0.1,0.06,600); },
+    dash(){ throttle('dash',100,()=>{n(0.1,0.06); p(150,'sawtooth',0.08,0.04,-80);}); },
+    collect(){ p(700,'sine',0.06,0.07); setTimeout(()=>p(1050,'sine',0.08,0.06),50); },
+    hit(){ throttle('hit',200,()=>{n(0.15,0.08); p(90,'sawtooth',0.2,0.06,-50);}); },
+    die(){ n(0.3,0.1); p(180,'sawtooth',0.3,0.08,-150); },
+    shoot(){ throttle('shoot',80,()=>p(800,'square',0.04,0.02,-600)); },
+    explode(){ throttle('explode',100,()=>{n(0.1,0.06); p(120,'square',0.1,0.04,-80);}); },
+    lvlComplete(){ p(523,'sine',0.1,0.08);setTimeout(()=>p(659,'sine',0.1,0.08),120);setTimeout(()=>p(784,'sine',0.2,0.08),240); },
+    menu(){ p(440,'sine',0.06,0.06); },
+    select(){ p(330,'sine',0.04,0.05); },
+  };
+})();
+
+// ============================================================
+// INPUT
+// ============================================================
+const keys = {};
+addEventListener('keydown', e => { keys[e.code] = true; if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code)) e.preventDefault(); });
+addEventListener('keyup', e => { keys[e.code] = false; });
+const inp = {
+  left: () => keys['ArrowLeft']||keys['KeyA'],
+  right: () => keys['ArrowRight']||keys['KeyD'],
+  jump: () => keys['Space']||keys['ArrowUp']||keys['KeyW'],
+  dash: () => keys['ShiftLeft']||keys['ShiftRight'],
+};
+
+// ============================================================
+// HELPER: outlined rect, outlined circle
+// ============================================================
+function fRect(cx,x,y,w,h,fill,stroke){
+  cx.fillStyle=fill;cx.fillRect(x,y,w,h);
+  if(stroke){cx.strokeStyle=stroke;cx.lineWidth=2;cx.strokeRect(x,y,w,h);}
+}
+function fCirc(cx,x,y,r,fill,stroke){
+  cx.fillStyle=fill;cx.beginPath();cx.arc(x,y,r,0,6.28);cx.fill();
+  if(stroke){cx.strokeStyle=stroke;cx.lineWidth=2;cx.beginPath();cx.arc(x,y,r,0,6.28);cx.stroke();}
+}
+
+// ============================================================
+// PARTICLES (clean, no glow)
+// ============================================================
+const particles = [];
+class Particle {
+  constructor(x,y,vx,vy,color,life,size,shape){
+    this.x=x;this.y=y;this.vx=vx;this.vy=vy;
+    this.color=color;this.life=life;this.ml=life;
+    this.size=size||3;this.shape=shape||'rect';
+    this.rot=Math.random()*6.28;this.rs=(Math.random()-0.5)*0.2;
+  }
+  update(){ this.x+=this.vx;this.y+=this.vy;this.vy+=0.05;this.vx*=0.98;this.life--;this.rot+=this.rs; }
+  draw(cx){
+    const a=this.life/this.ml, s=this.size*(0.3+a*0.7);
+    cx.save();cx.globalAlpha=a;cx.translate(this.x,this.y);cx.rotate(this.rot);
+    cx.fillStyle=this.color;
+    if(this.shape==='circle'){cx.beginPath();cx.arc(0,0,s,0,6.28);cx.fill();}
+    else if(this.shape==='page'){
+      cx.fillStyle=CFG.C.page;cx.fillRect(-s*0.7,-s,s*1.4,s*2);
+      cx.strokeStyle=CFG.C.pageDark;cx.lineWidth=1;cx.strokeRect(-s*0.7,-s,s*1.4,s*2);
+      cx.fillStyle=CFG.C.pageDark;for(let ly=-s+2;ly<s-1;ly+=3)cx.fillRect(-s*0.4,ly,s*0.8,1);
+    }
+    else if(this.shape==='star'){
+      cx.beginPath();for(let i=0;i<5;i++){const ag=i*1.256-1.57;cx.lineTo(Math.cos(ag)*s,Math.sin(ag)*s);cx.lineTo(Math.cos(ag+0.628)*s*0.4,Math.sin(ag+0.628)*s*0.4);}cx.closePath();cx.fill();
+    }
+    else{cx.fillRect(-s/2,-s/2,s,s);}
+    cx.restore();
+  }
+}
+const shapes=['rect','circle','page','star'];
+function emit(x,y,color,count,spread=3,life=30,size=3,shape){
+  for(let i=0;i<count;i++) particles.push(new Particle(x,y,(Math.random()-0.5)*spread,(Math.random()-0.5)*spread,color,life+Math.random()*15,size,shape||shapes[Math.floor(Math.random()*4)]));
+}
+function emitTrail(x,y,color,count=1,size=2){
+  for(let i=0;i<count;i++) particles.push(new Particle(x+(Math.random()-0.5)*6,y+(Math.random()-0.5)*6,(Math.random()-0.5)*0.5,(Math.random()-0.5)*0.5,color,15+Math.random()*10,size,'circle'));
+}
+
+// ============================================================
+// CAMERA
+// ============================================================
+const cam = { x:0, y:0, shake:0 };
+function updateCam(t,lw,lh){
+  cam.x+=(t.x+t.w/2-W/2-cam.x)*0.1;
+  cam.y+=(t.y+t.h/2-H/2-cam.y)*0.1;
+  cam.x=Math.max(0,Math.min(cam.x,lw-W));
+  cam.y=Math.max(0,Math.min(cam.y,lh-H));
+  if(cam.shake>0)cam.shake*=0.82;
+}
+
+// ============================================================
+// PLATFORM — clean wooden shelves
+// ============================================================
+class Platform {
+  constructor(x,y,w,h,color,moving){
+    this.x=x;this.y=y;this.w=w;this.h=h;
+    this.color=color||CFG.C.plat;this.moving=moving;
+    this.ox=x;this.oy=y;this.t=Math.random()*6.28;
+    this.dx=0;this.dy=0;
+    this.cseed=Math.random()*1000;
+  }
+  update(){
+    const px=this.x, py=this.y;
+    if(this.moving){
+      this.t+=this.moving.speed;
+      if(this.moving.axis==='x') this.x=this.ox+Math.sin(this.t)*this.moving.range;
+      else this.y=this.oy+Math.sin(this.t)*this.moving.range;
+    }
+    this.dx=this.x-px; this.dy=this.y-py;
+  }
+  draw(cx){
+    cx.save();
+    const isMoving=!!this.moving;
+    const fill=isMoving?'#c8a878':CFG.C.shelf;
+    const fillTop=isMoving?'#d8c098':CFG.C.platTop;
+    // Main shelf body
+    fRect(cx,this.x,this.y,this.w,this.h,fill,CFG.C.outline);
+    // Top highlight
+    cx.fillStyle=fillTop;cx.fillRect(this.x+2,this.y+2,this.w-4,3);
+    // Bottom shadow
+    cx.fillStyle=CFG.C.shelfDark;cx.fillRect(this.x+2,this.y+this.h-3,this.w-4,2);
+    // Books on thin platforms (bright, distinct, with outlines)
+    if(this.h<=30&&this.w>50){
+      let bx=this.x+4;
+      const bookCols=['#e63946','#2980b9','#27ae60','#8e44ad','#e67e22','#d4a017','#1abc9c','#c0392b'];
+      while(bx<this.x+this.w-8){
+        const bwid=4+prand(bx*11+this.cseed)*4;
+        const bci=Math.floor(prand(bx*7+this.cseed)*bookCols.length);
+        const bh=this.h-8;
+        cx.fillStyle=bookCols[bci];
+        cx.fillRect(bx,this.y+4,bwid,bh);
+        cx.strokeStyle=CFG.C.outline;cx.lineWidth=1;cx.strokeRect(bx,this.y+4,bwid,bh);
+        // Spine highlight
+        cx.fillStyle='rgba(255,255,255,0.25)';cx.fillRect(bx+1,this.y+4,1,bh);
+        bx+=bwid+2;
+      }
+    }
+    // Big platforms (ground) — Empik store floor look
+    if(this.h>30){
+      // Subtle tile pattern
+      cx.fillStyle='rgba(255,255,255,0.06)';
+      for(let tx=this.x+10;tx<this.x+this.w-5;tx+=20){
+        cx.fillRect(tx,this.y+6,1,this.h-10);
+      }
+    }
+    cx.restore();
+  }
+}
+
+// ============================================================
+// PLAYER — clean cartoon style
+// ============================================================
+class Player {
+  constructor(x,y){
+    this.x=x;this.y=y;this.w=24;this.h=36;
+    this.vx=0;this.vy=0;this.onGround=false;
+    this.wallL=false;this.wallR=false;this.facing=1;
+    this.dashT=0;this.dashCD=0;this.dashDir=1;
+    this.jP=false;this.dP=false;
+    this.trail=[];this.inv=0;this.af=0;
+    this.afterimages=[];
+    this.groundPlat=null;
+    this.booksCollected=0; // for pseudo-3D effect
+  }
+  update(plats){
+    this.af++;
+    if(this.dashCD>0)this.dashCD--;
+    if(this.groundPlat && this.groundPlat.moving){
+      this.x += this.groundPlat.dx;
+      this.y += this.groundPlat.dy;
+    }
+    if(this.dashT>0){
+      this.vx=this.dashDir*CFG.DASH_SPEED;this.vy=0;this.dashT--;
+      if(this.af%3===0)emit(this.x+this.w/2,this.y+this.h/2,CFG.C.gold,2,3,12,3);
+      if(this.af%4===0)this.afterimages.push({x:this.x,y:this.y,life:8,ml:8});
+    } else {
+      if(inp.left()){this.vx=-CFG.PLAYER_SPEED;this.facing=-1;}
+      else if(inp.right()){this.vx=CFG.PLAYER_SPEED;this.facing=1;}
+      else this.vx*=0.7;
+      this.vy+=CFG.GRAVITY;if(this.vy>14)this.vy=14;
+    }
+    if(inp.jump()&&!this.jP){
+      this.jP=true;
+      if(this.onGround){this.vy=CFG.PLAYER_JUMP;this.onGround=false;this.groundPlat=null;Audio.jump();emit(this.x+this.w/2,this.y+this.h,CFG.C.pageDark,6,3,15,2);}
+      else if(this.wallL){this.vx=CFG.WALL_JUMP_X;this.vy=CFG.WALL_JUMP_Y;this.facing=1;Audio.wallJump();emit(this.x,this.y+this.h/2,CFG.C.gold,6,3,15,2);}
+      else if(this.wallR){this.vx=-CFG.WALL_JUMP_X;this.vy=CFG.WALL_JUMP_Y;this.facing=-1;Audio.wallJump();emit(this.x+this.w,this.y+this.h/2,CFG.C.gold,6,3,15,2);}
+    }
+    if(!inp.jump())this.jP=false;
+    if(inp.dash()&&!this.dP&&this.dashCD<=0&&this.dashT<=0){
+      this.dP=true;this.dashT=CFG.DASH_DURATION;this.dashCD=CFG.DASH_COOLDOWN;this.dashDir=this.facing;
+      Audio.dash();emit(this.x+this.w/2,this.y+this.h/2,CFG.C.gold,10,4,15,3);
+    }
+    if(!inp.dash())this.dP=false;
+    this.x+=this.vx;this.wallL=false;this.wallR=false;
+    for(const p of plats){
+      if(p===this.groundPlat) continue;
+      if(this.x<p.x+p.w && this.x+this.w>p.x && this.y+6<p.y+p.h && this.y+this.h-6>p.y){
+        if(this.vx>0){this.x=p.x-this.w;this.wallR=true;}
+        else if(this.vx<0){this.x=p.x+p.w;this.wallL=true;}
+        this.vx=0;
+      }
+    }
+    if((this.wallL||this.wallR)&&this.vy>1&&!this.onGround){this.vy=Math.min(this.vy,2);if(this.af%4===0)emitTrail(this.wallL?this.x:this.x+this.w,this.y+this.h*Math.random(),CFG.C.pageDark,1,2);}
+    this.y+=this.vy;this.onGround=false;
+    let newGroundPlat=null;
+    for(const p of plats){
+      if(this.ov(p)){
+        if(this.vy>=0){this.y=p.y-this.h;this.onGround=true;newGroundPlat=p;}
+        else{this.y=p.y+p.h;}
+        this.vy=0;
+      }
+    }
+    this.groundPlat=newGroundPlat;
+    this.trail.push({x:this.x+this.w/2,y:this.y+this.h/2,life:10});
+    while(this.trail.length>12)this.trail.shift();
+    if(this.inv>0)this.inv--;
+    this.afterimages=this.afterimages.filter(a=>{a.life--;return a.life>0;});
+  }
+  ov(r){return this.x<r.x+r.w&&this.x+this.w>r.x&&this.y<r.y+r.h&&this.y+this.h>r.y;}
+  draw(cx){
+    // Afterimages (simple faded copies)
+    for(const a of this.afterimages){
+      const al=a.life/a.ml;
+      cx.save();cx.globalAlpha=al*0.25;cx.fillStyle=CFG.C.gold;
+      cx.fillRect(a.x+2,a.y+2,this.w-4,this.h-4);cx.restore();
+    }
+    if(this.inv>0&&Math.floor(this.af/3)%2)return;
+    const px=this.x,py=this.y,f=this.facing;
+    const isDash=this.dashT>0;
+    cx.save();
+
+    // === CARTOON CHARACTER with growing backpack ===
+    const OL=CFG.C.outline;
+    const collected=this.booksCollected;
+
+    // Simple ground shadow
+    if(this.onGround){
+      cx.fillStyle='rgba(0,0,0,0.15)';
+      cx.beginPath();cx.ellipse(px+this.w/2,py+this.h+2,this.w*0.4,2.5,0,0,6.28);cx.fill();
+    }
+
+    // LEGS
+    const legW=6,legCol=isDash?'#c09820':'#3060b8';
+    if(!this.onGround){
+      fRect(cx,px+3,py+this.h-14,legW,13,legCol,OL);
+      fRect(cx,px+this.w-9,py+this.h-12,legW,11,legCol,OL);
+      fRect(cx,px+2,py+this.h-3,legW+2,3,'#4a3020',OL);
+      fRect(cx,px+this.w-10,py+this.h-3,legW+2,3,'#4a3020',OL);
+    } else if(Math.abs(this.vx)>0.5){
+      const l=Math.sin(this.af*0.35)*5;
+      fRect(cx,px+4,py+this.h-13+l,legW,13,legCol,OL);
+      fRect(cx,px+this.w-10,py+this.h-13-l,legW,13,legCol,OL);
+      fRect(cx,px+3,py+this.h-2+Math.max(l,0),legW+2,3,'#4a3020',OL);
+      fRect(cx,px+this.w-11,py+this.h-2+Math.max(-l,0),legW+2,3,'#4a3020',OL);
+    } else {
+      fRect(cx,px+5,py+this.h-11,legW,11,legCol,OL);
+      fRect(cx,px+this.w-11,py+this.h-11,legW,11,legCol,OL);
+      fRect(cx,px+4,py+this.h-2,legW+2,3,'#4a3020',OL);
+      fRect(cx,px+this.w-12,py+this.h-2,legW+2,3,'#4a3020',OL);
+    }
+
+    // TORSO
+    const torsoCol=isDash?CFG.C.gold:CFG.C.player;
+    const torsoDark=isDash?CFG.C.goldDark:CFG.C.playerDark;
+    fRect(cx,px+2,py+11,this.w-4,this.h-23,torsoCol,OL);
+    fRect(cx,px+5,py+this.h-17,this.w-10,5,torsoDark);
+    // Empik badge
+    fRect(cx,px+this.w/2-5,py+14,10,7,CFG.C.empikRed,OL);
+    cx.fillStyle=CFG.C.white;cx.font='bold 6px monospace';cx.textAlign='center';
+    cx.fillText('e',px+this.w/2,py+20);cx.textAlign='left';
+    // Strap
+    cx.strokeStyle=CFG.C.shelfDark;cx.lineWidth=2;cx.beginPath();
+    cx.moveTo(f>0?px+this.w-4:px+4,py+12);cx.lineTo(f>0?px+6:px+this.w-6,py+this.h-18);cx.stroke();
+
+    // ARMS — context-sensitive poses
+    const isJumping=!this.onGround&&!isDash;
+    const armSwing=this.onGround&&Math.abs(this.vx)>0.5?Math.sin(this.af*0.35)*4:0;
+
+    // Back arm (always behind body)
+    cx.globalAlpha=0.6;
+    if(isDash){
+      // Dash: back arm stretched in dash direction
+      fRect(cx,f>0?px+this.w-2:px-7,py+15,8,4,torsoCol,OL);
+    } else if(isJumping){
+      // Jump: back arm normal
+      fRect(cx,f>0?px-2:px+this.w-3,py+15,5,11,torsoCol,OL);
+    } else {
+      fRect(cx,f>0?px-2:px+this.w-3,py+13-armSwing,5,13,torsoCol,OL);
+    }
+    cx.globalAlpha=1;
+
+    // Front arm
+    if(isDash){
+      // Dash: front arm stretched in dash direction
+      fRect(cx,f>0?px+this.w-1:px-8,py+13,9,4,torsoCol,OL);
+      // Fist at end
+      fCirc(cx,f>0?px+this.w+7:px-8,py+15,3,torsoCol,OL);
+    } else if(isJumping){
+      // Jump: one arm raised up!
+      fRect(cx,f>0?px+this.w-3:px-2,py+5,5,9,torsoCol,OL);
+      // Hand up
+      fCirc(cx,f>0?px+this.w:px,py+4,3,'#f0c8a0',OL);
+    } else {
+      fRect(cx,f>0?px+this.w-3:px-2,py+13+armSwing,5,13,torsoCol,OL);
+      // Hand holding basket handle
+      cx.strokeStyle='#5a3a1a';cx.lineWidth=1.5;
+      const hx=f>0?px+this.w:px-3;
+      cx.beginPath();cx.arc(hx,py+26+armSwing,3,0,Math.PI);cx.stroke();
+    }
+
+    // SHOPPING BASKET — grows with collected items
+    const bkx=f>0?px+this.w-3:px-10;
+    const bky=py+26+(this.onGround?armSwing:0);
+    const bkw=10+Math.min(collected,10);
+    const bkh=6+Math.min(collected,10);
+    // Basket body (red plastic, Empik style)
+    fRect(cx,bkx,bky,bkw,bkh,'#d03040',OL);
+    // Basket rim
+    cx.fillStyle='#e04050';cx.fillRect(bkx,bky,bkw,2);
+    // Items peeking out of basket
+    const shown=Math.min(collected,8);
+    const itemCols=['#e63946','#2980b9','#27ae60','#8e44ad','#e67e22','#d4a017','#1abc9c','#c0392b'];
+    for(let bi=0;bi<shown;bi++){
+      const ix=bkx+2+bi*(bkw-4)/Math.max(shown,1);
+      const ih=2+prand(bi*7+this.cseed||bi)*3;
+      cx.fillStyle=itemCols[bi%itemCols.length];
+      cx.fillRect(ix,bky-ih,3,ih);
+    }
+
+    // HEAD
+    cx.fillStyle=isDash?CFG.C.goldDark:'#3a2010';
+    cx.beginPath();cx.moveTo(px+2,py+12);cx.lineTo(px+2,py+3);
+    cx.quadraticCurveTo(px+this.w/2,py-4,px+this.w-2,py+3);
+    cx.lineTo(px+this.w-2,py+12);cx.closePath();cx.fill();
+    cx.strokeStyle=OL;cx.lineWidth=2;cx.stroke();
+    // Face
+    cx.fillStyle='#f0c8a0';cx.fillRect(px+5,py+5,this.w-10,7);
+    // Eyes
+    cx.fillStyle=CFG.C.outline;
+    if(f>0){cx.fillRect(px+9,py+7,3,3);cx.fillRect(px+15,py+7,3,3);}
+    else{cx.fillRect(px+6,py+7,3,3);cx.fillRect(px+12,py+7,3,3);}
+    // Glasses
+    cx.strokeStyle=CFG.C.empikRed;cx.lineWidth=1.5;
+    if(f>0){
+      cx.strokeRect(px+8,py+5,5,5);cx.strokeRect(px+14,py+5,5,5);
+      cx.beginPath();cx.moveTo(px+13,py+7.5);cx.lineTo(px+14,py+7.5);cx.stroke();
+    } else {
+      cx.strokeRect(px+5,py+5,5,5);cx.strokeRect(px+11,py+5,5,5);
+      cx.beginPath();cx.moveTo(px+10,py+7.5);cx.lineTo(px+11,py+7.5);cx.stroke();
+    }
+    if(isDash){
+      cx.strokeStyle='#805030';cx.lineWidth=1;cx.beginPath();
+      cx.arc(px+this.w/2,py+10,3,0.1,Math.PI-0.1);cx.stroke();
+    }
+
+    cx.restore();
+  }
+}
+
+// ============================================================
+// ENEMY — Distraction Phone
+// ============================================================
+class Enemy {
+  constructor(x,y,range,speed,color){
+    this.x=x;this.y=y;this.w=32;this.h=32;
+    this.ox=x;this.range=range;this.speed=speed||1.5;
+    this.dir=1;this.color=color||CFG.C.enemy;this.alive=true;this.t=0;this.tt=0;
+  }
+  update(){
+    if(!this.alive)return;
+    this.t+=0.05;this.tt+=0.15;
+    this.x+=this.speed*this.dir;
+    if(this.x>this.ox+this.range||this.x<this.ox-this.range)this.dir*=-1;
+    this.y+=Math.sin(this.t)*0.4;
+  }
+  draw(cx){
+    if(!this.alive)return;
+    const mx=this.x+this.w/2,my=this.y+this.h/2;
+    cx.save();
+    // Shadow below
+    cx.fillStyle='rgba(0,0,0,0.2)';cx.beginPath();cx.ellipse(mx,this.y+this.h+4,12,4,0,0,6.28);cx.fill();
+    // Phone body
+    fRect(cx,mx-8,my-12,16,24,'#2a2a3a',CFG.C.outline);
+    // Screen
+    fRect(cx,mx-6,my-9,12,16,this.color===CFG.C.enemy?'#40a0ff':'#ff8040');
+    // App icons (noise)
+    cx.fillStyle='rgba(255,255,255,0.6)';
+    cx.fillRect(mx-4,my-7,4,4);cx.fillRect(mx+1,my-7,4,4);
+    cx.fillRect(mx-4,my-1,4,4);cx.fillRect(mx+1,my-1,4,4);
+    // Home button
+    fCirc(cx,mx,my+10,2,'#555');
+    // Alert badge
+    const blink=Math.sin(this.t*4)>0?1:0.5;
+    cx.globalAlpha=blink;
+    fCirc(cx,mx+7,my-11,4,CFG.C.empikRed,CFG.C.outline);
+    cx.fillStyle=CFG.C.white;cx.font='bold 5px monospace';cx.textAlign='center';
+    cx.fillText('!',mx+7,my-9);cx.textAlign='left';
+    cx.globalAlpha=1;
+    // Wifi waves (distraction)
+    cx.strokeStyle=this.color;cx.lineWidth=1.5;
+    for(let i=1;i<=2;i++){
+      const r=8+i*6+Math.sin(this.tt)*2;
+      cx.globalAlpha=0.3;cx.beginPath();cx.arc(mx,my-14,r,Math.PI+0.5,Math.PI*2-0.5);cx.stroke();
+    }
+    cx.globalAlpha=1;
+    cx.restore();
+  }
+  rect(){return{x:this.x+2,y:this.y+2,w:this.w-4,h:this.h-4};}
+}
+
+// ============================================================
+// TURRET — Megaphone
+// ============================================================
+class Turret {
+  constructor(x,y,dir,interval,color){
+    this.x=x;this.y=y;this.w=26;this.h=26;
+    this.dir=dir;this.interval=interval||90;
+    this.timer=Math.floor(Math.random()*this.interval);
+    this.color=color||CFG.C.enemy;this.alive=true;this.chargeT=0;this.charging=false;this.t=0;
+  }
+  update(bullets){
+    if(!this.alive)return;this.t+=0.03;this.timer++;
+    if(this.timer>this.interval-25){this.charging=true;this.chargeT++;}
+    if(this.timer>=this.interval){
+      this.timer=0;this.charging=false;this.chargeT=0;
+      let bvx=0,bvy=0;
+      if(this.dir==='left')bvx=-5;else if(this.dir==='right')bvx=5;else if(this.dir==='up')bvy=-5;else bvy=5;
+      const bx=this.x+this.w/2+bvx*3,by=this.y+this.h/2+bvy*3;
+      bullets.push(new Bullet(bx,by,bvx,bvy,this.color));
+      Audio.shoot();emit(bx,by,this.color,4,2,8,2);
+    }
+  }
+  draw(cx){
+    if(!this.alive)return;
+    const mx=this.x+this.w/2,my=this.y+this.h/2;
+    cx.save();
+    // Base box
+    fRect(cx,this.x+3,this.y+3,this.w-6,this.h-6,'#3a2a1a',CFG.C.outline);
+    // Speaker cone (direction)
+    cx.fillStyle=this.color;cx.strokeStyle=CFG.C.outline;cx.lineWidth=2;
+    if(this.dir==='left'){cx.beginPath();cx.moveTo(this.x+4,my-3);cx.lineTo(this.x-10,my-9);cx.lineTo(this.x-10,my+9);cx.lineTo(this.x+4,my+3);cx.closePath();cx.fill();cx.stroke();}
+    else if(this.dir==='right'){cx.beginPath();cx.moveTo(this.x+this.w-4,my-3);cx.lineTo(this.x+this.w+10,my-9);cx.lineTo(this.x+this.w+10,my+9);cx.lineTo(this.x+this.w-4,my+3);cx.closePath();cx.fill();cx.stroke();}
+    else if(this.dir==='up'){cx.beginPath();cx.moveTo(mx-3,this.y+4);cx.lineTo(mx-9,this.y-10);cx.lineTo(mx+9,this.y-10);cx.lineTo(mx+3,this.y+4);cx.closePath();cx.fill();cx.stroke();}
+    else{cx.beginPath();cx.moveTo(mx-3,this.y+this.h-4);cx.lineTo(mx-9,this.y+this.h+10);cx.lineTo(mx+9,this.y+this.h+10);cx.lineTo(mx+3,this.y+this.h-4);cx.closePath();cx.fill();cx.stroke();}
+    // Charge indicator
+    if(this.charging){
+      cx.globalAlpha=0.4+this.chargeT/25*0.5;
+      fCirc(cx,mx,my,3+this.chargeT*0.3,CFG.C.gold);
+      cx.globalAlpha=1;
+    }
+    // Center speaker rings
+    cx.strokeStyle=this.color;cx.lineWidth=1.5;
+    cx.beginPath();cx.arc(mx,my,5,0,6.28);cx.stroke();
+    fCirc(cx,mx,my,2.5,this.color);
+    cx.restore();
+  }
+  rect(){return{x:this.x,y:this.y,w:this.w,h:this.h};}
+}
+
+// ============================================================
+// BULLET
+// ============================================================
+class Bullet {
+  constructor(x,y,vx,vy,color){
+    this.x=x;this.y=y;this.vx=vx;this.vy=vy;
+    this.w=8;this.h=8;this.color=color||CFG.C.enemy;this.alive=true;this.t=0;this.trail=[];
+  }
+  update(){if(!this.alive)return;this.t+=0.15;this.trail.push({x:this.x,y:this.y,life:6});while(this.trail.length>5)this.trail.shift();this.x+=this.vx;this.y+=this.vy;}
+  draw(cx){
+    if(!this.alive)return;
+    // Trail
+    for(const t of this.trail){t.life--;const a=t.life/6;cx.save();cx.globalAlpha=a*0.3;
+      cx.fillStyle=this.color;cx.beginPath();cx.arc(t.x,t.y,3*a,0,6.28);cx.fill();cx.restore();}
+    this.trail=this.trail.filter(t=>t.life>0);
+    // Bullet (envelope icon)
+    fRect(cx,this.x-4,this.y-3,8,6,this.color,CFG.C.outline);
+    // V shape on envelope
+    cx.strokeStyle=CFG.C.white;cx.lineWidth=1;cx.beginPath();cx.moveTo(this.x-3,this.y-2);cx.lineTo(this.x,this.y+1);cx.lineTo(this.x+3,this.y-2);cx.stroke();
+  }
+  rect(){return{x:this.x-4,y:this.y-4,w:8,h:8};}
+}
+
+// ============================================================
+// COLLECTIBLE — Book / Music
+// ============================================================
+class Collectible {
+  constructor(x,y,type){this.x=x;this.y=y;this.w=20;this.h=20;this.type=type||'data';this.collected=false;this.t=Math.random()*6.28;}
+  update(){if(!this.collected)this.t+=0.06;}
+  draw(cx){
+    if(this.collected)return;
+    const bob=Math.sin(this.t)*4;
+    cx.save();cx.translate(this.x+this.w/2,this.y+this.h/2+bob);
+    if(this.type==='health'){
+      // Music note — teal
+      fCirc(cx,0,0,12,CFG.C.teal+'22');
+      cx.fillStyle=CFG.C.teal;cx.beginPath();cx.ellipse(-2,4,4,3,0.3,0,6.28);cx.fill();
+      cx.strokeStyle=CFG.C.outline;cx.lineWidth=1.5;cx.beginPath();cx.ellipse(-2,4,4,3,0.3,0,6.28);cx.stroke();
+      fRect(cx,1,-8,2.5,12,CFG.C.teal,CFG.C.outline);
+      cx.fillStyle=CFG.C.tealDark;cx.fillRect(3,-8,4,3);cx.fillRect(3,-4,4,2.5);
+    } else if(this.type==='gold'){
+      // Rare golden book — bigger, sparkles
+      const rot=Math.sin(this.t*0.7)*0.1;cx.rotate(rot);
+      fCirc(cx,0,0,14,'rgba(240,192,64,0.15)');
+      fRect(cx,-9,-11,18,22,'#f0c040',CFG.C.outline);
+      cx.fillStyle='#c09820';cx.fillRect(-9,-11,5,22);
+      cx.strokeStyle=CFG.C.outline;cx.lineWidth=1;cx.strokeRect(-9,-11,5,22);
+      cx.fillStyle='#fff8e0';cx.fillRect(-3,-9,10,2);cx.fillRect(-3,-5,10,2);cx.fillRect(-3,-1,10,2);
+      // Sparkle
+      const sp=Math.sin(this.t*3)*0.5+0.5;
+      cx.fillStyle='rgba(255,255,200,'+sp*0.8+')';
+      cx.fillRect(-12,-2,3,3);cx.fillRect(10,5,3,3);cx.fillRect(5,-13,2,2);
+    } else if(this.type==='card'){
+      // Karta Mój Empik — credit card shape
+      fCirc(cx,0,0,14,'rgba(230,57,70,0.15)');
+      fRect(cx,-10,-7,20,14,CFG.C.empikRed,CFG.C.outline);
+      cx.fillStyle=CFG.C.white;cx.font='bold 5px monospace';cx.textAlign='center';
+      cx.fillText('MÓJ',0,-1);cx.fillText('EMPIK',0,5);cx.textAlign='left';
+      // Chip
+      cx.fillStyle='#f0c040';cx.fillRect(-7,-4,4,3);
+      // Sparkle
+      const sp2=Math.sin(this.t*4)*0.5+0.5;
+      cx.fillStyle='rgba(255,200,200,'+sp2*0.7+')';
+      cx.fillRect(-13,0,2,2);cx.fillRect(12,-5,2,2);
+    } else {
+      // Book — gold with red cover
+      const rot=Math.sin(this.t*0.5)*0.08;
+      cx.rotate(rot);
+      // Outer glow circle (subtle)
+      fCirc(cx,0,0,12,CFG.C.gold+'22');
+      // Book cover
+      fRect(cx,-8,-10,16,20,CFG.C.empikRed,CFG.C.outline);
+      // Spine
+      cx.fillStyle=CFG.C.empikRedDark;cx.fillRect(-8,-10,4,20);
+      cx.strokeStyle=CFG.C.outline;cx.lineWidth=1;cx.strokeRect(-8,-10,4,20);
+      // Pages (white)
+      cx.fillStyle=CFG.C.page;
+      cx.fillRect(-3,-8,9,2);cx.fillRect(-3,-4,9,2);cx.fillRect(-3,0,9,2);cx.fillRect(-3,4,9,2);
+      // Title line on cover
+      cx.fillStyle=CFG.C.gold;cx.fillRect(-2,-7,8,1.5);cx.fillRect(-2,-4,6,1);
+    }
+    cx.restore();
+  }
+}
+
+// ============================================================
+// EXIT — Empik checkout (kasa)
+// ============================================================
+class ExitPortal {
+  constructor(x,y){this.x=x;this.y=y;this.w=50;this.h=56;this.t=0;this.rings=[];}
+  update(){this.t+=0.05;if(this.t%0.4<0.06)this.rings.push({r:5,a:1});this.rings=this.rings.filter(r=>{r.r+=0.5;r.a-=0.012;return r.a>0;});}
+  draw(cx){
+    const mx=this.x+this.w/2,my=this.y+this.h/2;
+    const OL=CFG.C.outline;
+    cx.save();
+    // Subtle rings
+    for(const r of this.rings){cx.strokeStyle=CFG.C.gold;cx.globalAlpha=r.a*0.2;cx.lineWidth=2;cx.beginPath();cx.arc(mx,my,r.r,0,6.28);cx.stroke();}
+    cx.globalAlpha=1;
+    // Counter/desk
+    fRect(cx,this.x,this.y+this.h-20,this.w,20,'#8B5E3C',OL);
+    // Counter top
+    cx.fillStyle='#A87B52';cx.fillRect(this.x+2,this.y+this.h-20,this.w-4,3);
+    // Cash register body
+    fRect(cx,mx-12,this.y+this.h-38,24,18,'#404050',OL);
+    // Register screen
+    fRect(cx,mx-8,this.y+this.h-35,16,8,'#80e890');
+    // Screen text
+    cx.fillStyle='#206030';cx.font='bold 6px monospace';cx.textAlign='center';
+    cx.fillText('KASA',mx,this.y+this.h-29);cx.textAlign='left';
+    // Register buttons
+    cx.fillStyle='#e63946';cx.fillRect(mx-6,this.y+this.h-25,4,3);
+    cx.fillStyle='#2980b9';cx.fillRect(mx,this.y+this.h-25,4,3);
+    cx.fillStyle='#27ae60';cx.fillRect(mx-6,this.y+this.h-21,10,2);
+    // "empik" sign above
+    const signY=this.y+8+Math.sin(this.t*1.5)*2;
+    fRect(cx,mx-22,signY,44,14,CFG.C.empikRed,OL);
+    cx.fillStyle=CFG.C.white;cx.font='bold 10px monospace';cx.textAlign='center';
+    cx.fillText('empik',mx,signY+11);cx.textAlign='left';
+    // Arrow pointing down
+    cx.fillStyle=CFG.C.gold;
+    cx.beginPath();cx.moveTo(mx,signY+18);cx.lineTo(mx-5,signY+14);cx.lineTo(mx+5,signY+14);cx.closePath();cx.fill();
+    cx.restore();
+  }
+}
+
+// ============================================================
+// PSEUDO-RANDOM
+// ============================================================
+function prand(n){const x=Math.sin(n*127.1+311.7)*43758.5453;return x-Math.floor(x);}
+
+// ============================================================
+// LEVELS (unchanged logic)
+// ============================================================
+function buildLevel(n){
+  const plats=[],enemies=[],collectibles=[],turrets=[];
+  let ps={x:80,y:700},exit=null,lw=3600,lh=900;
+
+  if(n===0){
+    lw=3600;lh=900;
+    [[0,800,600,60],[800,800,400,60],[1400,800,500,60],[2200,800,600,60],[3000,800,600,60]].forEach(g=>plats.push(new Platform(g[0],g[1],g[2],g[3])));
+    [[300,640,120,20],[500,520,120,20],[700,400,120,20],[900,660,100,20],[1100,560,100,20],[1280,450,100,20],[1500,400,30,400],[1700,350,30,400],[1750,350,200,20],[2000,450,150,20],[2200,550,120,20],[2500,600,120,20,null,{axis:'y',range:100,speed:0.02}],[2800,500,150,20],[3050,400,120,20],[3250,350,150,20]].forEach(p=>plats.push(new Platform(p[0],p[1],p[2],p[3],p[4],p[5])));
+    plats.push(new Platform(0,0,20,lh));plats.push(new Platform(lw-20,0,20,lh));
+    [[350,600],[550,480],[750,360],[950,620],[1150,520],[1600,400],[1800,310],[2050,410],[2550,500],[2850,460],[3100,360],[3300,310]].forEach(c=>collectibles.push(new Collectible(c[0],c[1],'data')));
+    collectibles.push(new Collectible(1330,410,'health'));collectibles.push(new Collectible(2250,510,'health'));
+    collectibles.push(new Collectible(1800,310,'gold'));collectibles.push(new Collectible(3100,360,'card'));
+    enemies.push(new Enemy(850,760,150,1.3));enemies.push(new Enemy(1500,760,200,1.5));enemies.push(new Enemy(2300,760,200,1.6));enemies.push(new Enemy(2700,460,100,1.2,CFG.C.gold));enemies.push(new Enemy(3100,760,150,1.4));enemies.push(new Enemy(3300,320,80,1,CFG.C.gold));
+    turrets.push(new Turret(620,770,'up',120));turrets.push(new Turret(1900,770,'up',100));turrets.push(new Turret(2800,470,'left',110));
+    ps={x:80,y:700};exit=new ExitPortal(3350,294);
+  }
+  else if(n===1){
+    lw=4200;lh=1000;
+    [[0,900,500,60],[700,900,300,60],[1200,900,400,60],[1900,900,300,60],[2500,900,500,60],[3300,900,400,60],[3900,900,300,60]].forEach(g=>plats.push(new Platform(g[0],g[1],g[2],g[3])));
+    [[250,740,120,20],[450,620,100,20],[650,500,120,20],[850,620,100,20],[1050,700,120,20,null,{axis:'x',range:100,speed:0.025}],[1300,550,100,20],[1500,420,120,20,null,{axis:'y',range:80,speed:0.02}],[1750,550,100,20],[2000,400,30,500],[2200,300,30,500],[2250,300,200,20],[2500,500,150,20],[2750,400,120,20,null,{axis:'x',range:80,speed:0.03}],[3000,350,150,20],[3200,500,120,20],[3400,600,150,20],[3600,500,100,20,null,{axis:'y',range:120,speed:0.025}],[3800,400,120,20],[4000,350,150,20]].forEach(p=>plats.push(new Platform(p[0],p[1],p[2],p[3],p[4],p[5])));
+    plats.push(new Platform(0,0,20,lh));plats.push(new Platform(lw-20,0,20,lh));
+    [[300,700],[500,580],[700,460],[900,580],[1100,660],[1350,510],[1550,380],[1800,510],[2100,350],[2300,260],[2550,460],[2800,360],[3050,310],[3250,460],[3450,560],[3650,460],[3850,360],[4050,310]].forEach(c=>collectibles.push(new Collectible(c[0],c[1],'data')));
+    collectibles.push(new Collectible(1750,510,'health'));collectibles.push(new Collectible(3000,310,'health'));
+    collectibles.push(new Collectible(2300,260,'gold'));collectibles.push(new Collectible(3800,400,'card'));
+    enemies.push(new Enemy(750,860,120,1.5));enemies.push(new Enemy(1050,860,100,1.8));enemies.push(new Enemy(1300,860,150,1.8));enemies.push(new Enemy(2000,860,100,1.5));enemies.push(new Enemy(2600,860,200,1.3));enemies.push(new Enemy(2800,360,80,1.2,CFG.C.gold));enemies.push(new Enemy(3200,460,80,1.4,CFG.C.gold));enemies.push(new Enemy(3400,860,150,2));enemies.push(new Enemy(3900,860,120,2.2,CFG.C.gold));
+    turrets.push(new Turret(550,870,'up',100));turrets.push(new Turret(1150,870,'up',90));turrets.push(new Turret(1600,390,'right',80));turrets.push(new Turret(2500,870,'up',85));turrets.push(new Turret(3100,320,'down',95));turrets.push(new Turret(3700,870,'up',75));
+    ps={x:80,y:800};exit=new ExitPortal(4060,294);
+  }
+  else if(n===2){
+    lw=3000;lh=2000;
+    [[0,1900,600,60],[2400,1900,600,60]].forEach(g=>plats.push(new Platform(g[0],g[1],g[2],g[3])));
+    [[200,1750,120,20],[400,1600,120,20],[100,1200,30,500],[400,1100,30,500],[450,1100,200,20],[700,1200,120,20,null,{axis:'x',range:100,speed:0.02}],[1000,1100,150,20],[1250,1000,100,20],[1400,600,30,450],[1700,500,30,500],[1750,500,200,20],[1400,700,120,20,null,{axis:'y',range:80,speed:0.025}],[1100,800,120,20],[800,700,150,20],[500,600,120,20,null,{axis:'x',range:80,speed:0.03}],[200,500,150,20],[400,380,120,20],[700,300,150,20],[1000,220,120,20,null,{axis:'x',range:120,speed:0.02}],[1300,180,120,20],[1600,250,150,20],[1900,350,120,20],[2100,250,120,20,null,{axis:'y',range:60,speed:0.03}],[2350,180,200,20],[2600,400,150,20],[2400,600,120,20,null,{axis:'x',range:60,speed:0.025}],[2600,800,150,20],[2400,1000,120,20],[2600,1200,150,20],[2400,1400,120,20,null,{axis:'y',range:80,speed:0.02}],[2600,1600,150,20],[2500,1800,120,20]].forEach(p=>plats.push(new Platform(p[0],p[1],p[2],p[3],p[4],p[5])));
+    plats.push(new Platform(0,0,20,lh));plats.push(new Platform(lw-20,0,20,lh));plats.push(new Platform(0,0,lw,20));
+    [[250,1710],[450,1560],[250,1300],[250,1100],[500,1060],[750,1160],[1050,1060],[1300,960],[1550,600],[1550,700],[1150,760],[850,660],[550,560],[250,460],[450,340],[750,260],[1050,180],[1350,140],[1650,210],[1950,310],[2150,210],[2400,140],[2650,360],[2450,560],[2650,760],[2450,960],[2650,1160],[2450,1360],[2650,1560],[2550,1760]].forEach(c=>collectibles.push(new Collectible(c[0],c[1],'data')));
+    collectibles.push(new Collectible(1800,460,'health'));collectibles.push(new Collectible(800,660,'health'));collectibles.push(new Collectible(2600,1560,'health'));
+    collectibles.push(new Collectible(450,340,'gold'));collectibles.push(new Collectible(2350,180,'gold'));collectibles.push(new Collectible(1600,250,'card'));
+    enemies.push(new Enemy(250,1860,200,1.5));enemies.push(new Enemy(500,1060,80,1.2,CFG.C.gold));enemies.push(new Enemy(800,1160,100,1.2,CFG.C.gold));enemies.push(new Enemy(500,560,80,1.5,CFG.C.gold));enemies.push(new Enemy(1600,210,100,1.8));enemies.push(new Enemy(2100,210,80,1.5,CFG.C.gold));enemies.push(new Enemy(2400,140,120,1.3,CFG.C.gold));enemies.push(new Enemy(2500,560,100,1.5));enemies.push(new Enemy(2500,960,80,1.3));enemies.push(new Enemy(2500,1160,100,1.2));enemies.push(new Enemy(2500,1860,150,2));
+    turrets.push(new Turret(30,1500,'right',100));turrets.push(new Turret(30,1000,'right',85));turrets.push(new Turret(450,1070,'down',110));turrets.push(new Turret(200,470,'down',90));turrets.push(new Turret(700,270,'down',80));turrets.push(new Turret(1900,320,'left',95));turrets.push(new Turret(2600,1170,'left',85));turrets.push(new Turret(2400,1570,'right',90));
+    ps={x:80,y:1800};exit=new ExitPortal(2700,1844);
+  }
+  else if(n===3){
+    lw=5000;lh=1000;
+    [[0,900,400,60],[600,900,300,60],[1100,900,300,60],[1600,900,400,60],[2200,900,300,60],[2700,900,400,60],[3300,900,300,60],[3800,900,400,60],[4400,900,600,60]].forEach(g=>plats.push(new Platform(g[0],g[1],g[2],g[3])));
+    [[200,740,120,20],[420,620,100,20,null,{axis:'y',range:60,speed:0.025}],[650,520,120,20],[850,400,100,20],[1000,700,100,20,null,{axis:'x',range:80,speed:0.03}],[1200,600,120,20],[1400,480,100,20,null,{axis:'y',range:100,speed:0.02}],[1700,700,150,20],[1950,580,120,20],[2150,450,100,20,null,{axis:'x',range:60,speed:0.03}],[2350,600,120,20],[2550,400,30,500],[2850,300,30,500],[2900,300,200,20],[3100,600,150,20],[3300,450,120,20],[3500,350,100,20,null,{axis:'y',range:70,speed:0.025}],[3700,500,150,20],[3900,400,120,20,null,{axis:'x',range:100,speed:0.03}],[4150,300,120,20],[4350,400,100,20,null,{axis:'y',range:80,speed:0.02}],[4550,300,150,20],[4750,250,150,20]].forEach(p=>plats.push(new Platform(p[0],p[1],p[2],p[3],p[4],p[5])));
+    plats.push(new Platform(0,0,20,lh));plats.push(new Platform(lw-20,0,20,lh));
+    for(let i=0;i<25;i++)collectibles.push(new Collectible(200+i*190,300+Math.sin(i)*200,'data'));
+    collectibles.push(new Collectible(1400,440,'health'));collectibles.push(new Collectible(2900,260,'health'));collectibles.push(new Collectible(4200,260,'health'));
+    collectibles.push(new Collectible(850,400,'gold'));collectibles.push(new Collectible(3500,350,'gold'));collectibles.push(new Collectible(4550,300,'card'));
+    enemies.push(new Enemy(300,860,150,1.8));enemies.push(new Enemy(650,480,80,1.3,CFG.C.gold));enemies.push(new Enemy(800,360,100,1.5,CFG.C.gold));enemies.push(new Enemy(1100,860,100,2));enemies.push(new Enemy(1300,860,120,2));enemies.push(new Enemy(1700,660,80,1.5,CFG.C.gold));enemies.push(new Enemy(1800,860,100,1.8));enemies.push(new Enemy(2300,860,120,1.8));enemies.push(new Enemy(2800,860,150,2,CFG.C.gold));enemies.push(new Enemy(3100,560,80,1.5));enemies.push(new Enemy(3400,410,80,1.5));enemies.push(new Enemy(3700,460,80,1.8,CFG.C.gold));enemies.push(new Enemy(3900,860,150,2.2));enemies.push(new Enemy(4400,860,200,2.5,CFG.C.gold));enemies.push(new Enemy(4700,220,80,1.5));
+    turrets.push(new Turret(450,870,'up',80));turrets.push(new Turret(900,870,'up',70));turrets.push(new Turret(1200,570,'down',85));turrets.push(new Turret(1600,870,'up',75));turrets.push(new Turret(2150,420,'down',80));turrets.push(new Turret(2550,370,'right',70));turrets.push(new Turret(2900,270,'down',90));turrets.push(new Turret(3300,420,'down',65));turrets.push(new Turret(3500,870,'up',60));turrets.push(new Turret(3900,370,'down',70));turrets.push(new Turret(4400,870,'up',55));turrets.push(new Turret(4750,220,'down',65));
+    ps={x:80,y:800};exit=new ExitPortal(4800,194);
+  }
+  else if(n===4){
+    lw=5500;lh=1200;
+    [[0,1100,400,60],[4800,1100,700,60]].forEach(g=>plats.push(new Platform(g[0],g[1],g[2],g[3])));
+    [[200,950,120,20],[400,800,100,20,null,{axis:'y',range:80,speed:0.025}],[600,500,30,600],[900,400,30,600],[950,400,200,20],[1200,500,100,20,null,{axis:'x',range:100,speed:0.03}],[1500,400,100,20,null,{axis:'y',range:120,speed:0.02}],[1750,300,120,20],[2000,500,120,20],[2200,600,100,20,null,{axis:'x',range:80,speed:0.025}],[2400,700,120,20],[2600,800,100,20,null,{axis:'y',range:100,speed:0.03}],[2800,700,120,20],[3000,300,30,800],[3300,200,30,800],[3350,200,200,20],[3100,600,120,20,null,{axis:'x',range:60,speed:0.03}],[2900,450,100,20],[3600,350,120,20],[3800,250,100,20,null,{axis:'y',range:60,speed:0.025}],[4000,180,120,20],[4200,300,100,20,null,{axis:'x',range:80,speed:0.03}],[4400,400,120,20],[4500,550,100,20,null,{axis:'y',range:100,speed:0.02}],[4650,700,120,20],[4800,850,150,20],[5000,700,120,20],[5200,550,150,20],[5300,400,120,20]].forEach(p=>plats.push(new Platform(p[0],p[1],p[2],p[3],p[4],p[5])));
+    plats.push(new Platform(0,0,20,lh));plats.push(new Platform(lw-20,0,20,lh));plats.push(new Platform(0,0,lw,20));
+    for(let i=0;i<30;i++)collectibles.push(new Collectible(180+i*175,250+Math.sin(i*0.7)*250,'data'));
+    collectibles.push(new Collectible(950,360,'health'));collectibles.push(new Collectible(1750,260,'health'));collectibles.push(new Collectible(3350,160,'health'));collectibles.push(new Collectible(4650,660,'health'));
+    collectibles.push(new Collectible(1200,500,'gold'));collectibles.push(new Collectible(3600,350,'gold'));collectibles.push(new Collectible(4000,180,'gold'));collectibles.push(new Collectible(5000,700,'card'));
+    enemies.push(new Enemy(300,1060,150,2));enemies.push(new Enemy(750,360,80,1.5,CFG.C.gold));enemies.push(new Enemy(1100,460,80,1.8));enemies.push(new Enemy(1300,460,100,2,CFG.C.gold));enemies.push(new Enemy(1800,260,80,1.8));enemies.push(new Enemy(2100,460,100,2,CFG.C.gold));enemies.push(new Enemy(2500,660,100,1.5));enemies.push(new Enemy(2800,660,80,2,CFG.C.gold));enemies.push(new Enemy(3150,560,100,2.2));enemies.push(new Enemy(3650,310,80,1.8,CFG.C.gold));enemies.push(new Enemy(4050,140,80,2));enemies.push(new Enemy(4350,360,80,2.2,CFG.C.gold));enemies.push(new Enemy(4700,660,100,2.5));enemies.push(new Enemy(5000,660,80,2.5,CFG.C.gold));enemies.push(new Enemy(5050,1060,200,3));
+    turrets.push(new Turret(30,800,'right',80));turrets.push(new Turret(30,500,'right',70));turrets.push(new Turret(600,470,'right',85));turrets.push(new Turret(950,370,'down',75));turrets.push(new Turret(1750,270,'down',80));turrets.push(new Turret(2000,470,'down',70));turrets.push(new Turret(2400,670,'down',75));turrets.push(new Turret(2800,670,'up',65));turrets.push(new Turret(3000,270,'right',60));turrets.push(new Turret(3350,170,'down',70));turrets.push(new Turret(3600,320,'down',60));turrets.push(new Turret(4000,150,'down',55));turrets.push(new Turret(4400,370,'down',65));turrets.push(new Turret(4800,820,'up',50));turrets.push(new Turret(5200,520,'down',55));
+    ps={x:80,y:1000};exit=new ExitPortal(5350,344);
+  }
+  return{platforms:plats,enemies,collectibles,turrets,exit,playerStart:ps,levelW:lw,levelH:lh};
+}
+
+// ============================================================
+// GAME STATE
+// ============================================================
+const G = {
+  state:'menu', level:0, score:0, lives:CFG.MAX_LIVES, totalLevels:5,
+  player:null, platforms:[], enemies:[], collectibles:[], turrets:[], bullets:[],
+  exit:null, lw:0, lh:0, menuT:0, stateT:0,
+  selectedLevel:0, pauseSel:0,
+  // Combo system
+  combo:0, comboTimer:0, comboPopups:[],
+  // Level stats (for summary screen)
+  levelStartTime:0, levelHits:0,
+  // Empik card power-up
+  empikCardActive:0, empikCards:[],
+  // Tutorial
+  tutorialShown:{},
+  pages:Array.from({length:30},()=>({x:Math.random()*2000,y:Math.random()*2000,speed:0.5+Math.random()*1.5,rot:Math.random()*6.28,rs:(Math.random()-0.5)*0.02})),
+};
+const levelNames=['PIERWSZA STRONA','CZYTELNIA','WIEŻA OPOWIEŚCI','BURZA HAŁASU','OSTATNI ROZDZIAŁ'];
+const levelDesc=['Początek podróży','Omijaj przeszkody','Wspinaj się po archiwa','Przetrwaj chaos','Dokończ kolekcję'];
+
+function startLevel(n){
+  const l=buildLevel(n);
+  G.platforms=l.platforms;G.enemies=l.enemies;G.collectibles=l.collectibles;
+  G.turrets=l.turrets;G.bullets=[];G.exit=l.exit;G.lw=l.levelW;G.lh=l.levelH;
+  G.player=new Player(l.playerStart.x,l.playerStart.y);
+  cam.x=l.playerStart.x-W/2;cam.y=l.playerStart.y-H/2;
+  particles.length=0;G.state='playing';G.stateT=0;
+  G.combo=0;G.comboTimer=0;G.comboPopups=[];
+  G.levelStartTime=Date.now();G.levelHits=0;G.empikCardActive=0;
+}
+function restartGame(){G.score=0;G.lives=CFG.MAX_LIVES;startLevel(G.level);}
+function playerHit(){
+  if(G.player.inv>0||G.player.dashT>0)return;
+  G.lives--;G.levelHits++;G.player.inv=90;Audio.hit();cam.shake=10;
+  emit(G.player.x+G.player.w/2,G.player.y+G.player.h/2,CFG.C.enemy,15,5,20,3);
+  if(G.lives<=0){G.state='gameover';G.stateT=0;Audio.die();emit(G.player.x+G.player.w/2,G.player.y+G.player.h/2,CFG.C.empikRed,30,6,35,4);}
+}
+function ov(a,b){return a.x<b.x+b.w&&a.x+a.w>b.x&&a.y<b.y+b.h&&a.y+a.h>b.y;}
+
+// ============================================================
+// BACKGROUND — Clean parallax library
+// ============================================================
+function drawBG(){
+  // Bright interior gradient — like store lighting
+  const sg=ctx.createLinearGradient(0,0,0,H);
+  sg.addColorStop(0,'#e8ddd0');sg.addColorStop(0.4,'#f0e8dc');sg.addColorStop(1,'#d8cfc0');
+  ctx.fillStyle=sg;ctx.fillRect(0,0,W,H);
+  // Store wall pattern (subtle)
+  ctx.fillStyle='rgba(0,0,0,0.015)';
+  const gy=(-cam.y*0.03)%40;
+  for(let y=gy;y<H;y+=40)ctx.fillRect(0,y,W,1);
+  // Back wall shelves (far — very faded)
+  drawStoreShelf(0.04,0.15,'#c8b8a0',300,500);
+  // Mid shelves
+  drawStoreShelf(0.1,0.25,'#b8a890',200,380);
+  // Empik signage in background
+  drawEmpikSigns();
+  // Front shelves (closer)
+  drawStoreShelf(0.18,0.35,'#a89880',130,260);
+  // Floor
+  const floorY=H*0.85;
+  ctx.fillStyle='#c0b098';ctx.fillRect(0,floorY,W,H-floorY);
+  ctx.fillStyle='#d0c0a8';ctx.fillRect(0,floorY,W,3);
+  // Floor tiles
+  const fox=(-cam.x*0.2)%60;
+  ctx.strokeStyle='rgba(0,0,0,0.04)';ctx.lineWidth=1;
+  for(let fx=fox;fx<W;fx+=60){ctx.beginPath();ctx.moveTo(fx,floorY);ctx.lineTo(fx,H);ctx.stroke();}
+  // Falling pages
+  drawFallingPages();
+}
+// Shelf product silhouette drawers (all muted, single color)
+function drawShelfProduct(cx,x,y,type,col){
+  cx.fillStyle=col;cx.strokeStyle=col;cx.lineWidth=1;
+  if(type===0){// Book standing
+    cx.fillRect(x,y-14,6,14);cx.fillRect(x+1,y-14,1,14); // spine line
+  } else if(type===1){// CD/vinyl
+    cx.beginPath();cx.arc(x+6,y-7,6,0,6.28);cx.fill();
+    cx.fillStyle='rgba(255,255,255,0.15)';cx.beginPath();cx.arc(x+6,y-7,2,0,6.28);cx.fill();
+  } else if(type===2){// Headphones
+    cx.beginPath();cx.arc(x+6,y-10,5,Math.PI,0);cx.stroke();
+    cx.fillRect(x+1,y-10,3,5);cx.fillRect(x+9,y-10,3,5);
+  } else if(type===3){// Mug
+    cx.fillRect(x+1,y-10,8,10);
+    cx.beginPath();cx.arc(x+9,y-6,3,4.7,1.6);cx.stroke();
+  } else if(type===4){// Game box
+    cx.fillRect(x,y-16,10,16);cx.fillRect(x+2,y-14,6,3); // label
+  } else if(type===5){// Book leaning
+    cx.save();cx.translate(x+5,y);cx.rotate(-0.2);cx.fillRect(-3,-13,6,13);cx.restore();
+  } else if(type===6){// Tablet/ereader
+    cx.strokeRect(x+1,y-12,9,12);cx.fillRect(x+3,y-10,5,7);
+  } else {// Stack of books
+    cx.fillRect(x,y-4,12,4);cx.fillRect(x+1,y-8,10,4);cx.fillRect(x+2,y-11,8,3);
+  }
+}
+function drawStoreShelf(par,alpha,shelfCol,mh,xh){
+  const seed=par*1000,ox=-cam.x*par,bw=100;
+  const si=Math.floor(-ox/bw)-2,cnt=Math.ceil(W/bw)+5;
+  const prodCol='rgba(80,60,40,0.35)'; // muted brown, very desaturated
+  ctx.globalAlpha=alpha;
+  for(let i=si;i<si+cnt;i++){
+    const h=mh+prand(i*7+seed)*(xh-mh);
+    const sx=Math.round(i*bw+ox);
+    if(sx>W+bw||sx<-bw)continue;
+    const sw=bw-10;
+    // Shelf body
+    ctx.fillStyle=shelfCol;ctx.fillRect(sx,H-h,sw,h);
+    // Shelves with products
+    let rowIdx=0;
+    for(let ry=H-h+22;ry<H-8;ry+=26){
+      // Plank
+      ctx.fillStyle='rgba(255,255,255,0.1)';ctx.fillRect(sx,ry,sw,2);
+      ctx.fillStyle='rgba(0,0,0,0.05)';ctx.fillRect(sx,ry+2,sw,1);
+      // Products on this shelf (2-3 per shelf)
+      const np=2+Math.floor(prand(i*13+rowIdx*7+seed)*2);
+      for(let pi=0;pi<np;pi++){
+        const px2=sx+5+pi*Math.floor((sw-15)/np);
+        const ptype=Math.floor(prand(i*31+rowIdx*17+pi*43+seed)*8);
+        drawShelfProduct(ctx,px2,ry,ptype,prodCol);
+      }
+      rowIdx++;
+    }
+    // Top edge
+    ctx.fillStyle='rgba(255,255,255,0.12)';ctx.fillRect(sx,H-h,sw,2);
+  }
+  ctx.globalAlpha=1;
+}
+function drawEmpikSigns(){
+  const ox=-cam.x*0.06;
+  ctx.save();
+  for(let i=0;i<5;i++){
+    const sx=300+i*800+ox;if(sx<-150||sx>W+150)continue;
+    const sy=H*0.08+prand(i*71)*H*0.1;
+    // Subtle wall-mounted sign — white text on slight bg
+    ctx.globalAlpha=0.08;
+    ctx.fillStyle='#e63946';ctx.fillRect(sx-55,sy-12,110,28);
+    ctx.globalAlpha=0.12;
+    ctx.fillStyle='#ffffff';ctx.font='bold 22px monospace';ctx.textAlign='center';
+    ctx.fillText('empik',sx,sy+8);ctx.textAlign='left';
+  }
+  ctx.restore();
+}
+function drawFallingPages(){
+  for(const p of G.pages){
+    p.y+=p.speed;p.x+=Math.sin(p.y*0.015)*0.5;p.rot+=p.rs;
+    if(p.y>H+20){p.y=-20;p.x=Math.random()*W*2;}
+    const sx=p.x-cam.x*0.15;if(sx<-15||sx>W+15)continue;
+    ctx.save();ctx.translate(sx,p.y);ctx.rotate(p.rot);ctx.globalAlpha=0.25;
+    ctx.fillStyle=CFG.C.page;ctx.fillRect(-4,-5,8,10);
+    ctx.strokeStyle=CFG.C.pageDark;ctx.lineWidth=0.5;ctx.strokeRect(-4,-5,8,10);
+    ctx.restore();
+  }
+}
+
+// ============================================================
+// HUD — clean, solid
+// ============================================================
+function drawHUD(){
+  ctx.save();
+  // Score panel
+  const total=G.collectibles?G.collectibles.length:0;
+  const collected=G.collectibles?G.collectibles.filter(c=>c.collected).length:0;
+  const cd=G.player?G.player.dashCD/CFG.DASH_COOLDOWN:0;
+  fRect(ctx,10,10,170,60,'rgba(255,255,255,0.88)');
+  ctx.strokeStyle=CFG.C.shelf;ctx.lineWidth=2;ctx.strokeRect(10,10,170,60);
+  // Score
+  ctx.font='bold 15px monospace';ctx.fillStyle=CFG.C.text;
+  ctx.fillText(`WYNIK: ${G.score}`,18,28);
+  // Collected + level name
+  ctx.font='11px monospace';ctx.fillStyle=CFG.C.empikRed;
+  ctx.fillText(`${collected}/${total}`,18,42);
+  ctx.fillStyle=CFG.C.text+'88';
+  ctx.fillText(levelNames[G.level]||'',65,42);
+  // Dash bar inside panel
+  ctx.fillStyle='rgba(0,0,0,0.06)';ctx.fillRect(18,52,100,5);
+  ctx.fillStyle=cd>0?CFG.C.empikRed:CFG.C.teal;
+  ctx.fillRect(18,52,100*(1-cd),5);
+  ctx.font='8px monospace';ctx.fillStyle=CFG.C.text+'66';ctx.fillText('ZRYW',122,57);
+  // Combo indicator
+  if(G.combo>=2){
+    ctx.font='bold 13px monospace';ctx.fillStyle=G.combo>=4?CFG.C.gold:CFG.C.empikRed;
+    ctx.fillText('COMBO x'+Math.min(G.combo,5),18,80);
+  }
+  // Lives (right side)
+  fRect(ctx,W-140,10,130,35,'rgba(255,255,255,0.85)');
+  ctx.strokeStyle=CFG.C.shelf;ctx.lineWidth=2;ctx.strokeRect(W-140,10,130,35);
+  for(let i=0;i<G.lives;i++){
+    const lx=W-40-i*35;
+    ctx.fillStyle=CFG.C.empikRed;ctx.fillRect(lx-6,16,14,18);
+    ctx.fillStyle=CFG.C.empikRedDark;ctx.fillRect(lx-6,16,4,18);
+    ctx.strokeStyle=CFG.C.outline;ctx.lineWidth=1.5;ctx.strokeRect(lx-6,16,14,18);
+    ctx.fillStyle=CFG.C.page;
+    ctx.fillRect(lx,20,6,1.5);ctx.fillRect(lx,23,6,1.5);ctx.fillRect(lx,26,6,1.5);
+  }
+  ctx.restore();
+}
+
+// ============================================================
+// POST-PROCESSING (minimal, clean)
+// ============================================================
+function postFX(){
+  // Very subtle vignette — bright game, minimal darkening
+  const vg=ctx.createRadialGradient(W/2,H/2,W*0.4,W/2,H/2,W*0.85);
+  vg.addColorStop(0,'transparent');vg.addColorStop(1,'rgba(0,0,0,0.12)');
+  ctx.fillStyle=vg;ctx.fillRect(0,0,W,H);
+}
+
+// ============================================================
+// DYNAMIC LIGHTING (clean radial, no glow)
+// ============================================================
+function drawLighting(){
+  // No dark lighting in bright Mario style — intentionally empty
+}
+
+// ============================================================
+// MENU SCREEN
+// ============================================================
+function drawMenu(){
+  G.menuT+=0.02;drawBG();
+  ctx.save();ctx.textAlign='center';
+  const ty=H*0.2;
+  // Animated book in center
+  const openT=Math.min(G.menuT*0.6,1);
+  const bkY=ty+10;
+  drawMenuBook(W/2,bkY,openT);
+  // Title
+  const titleA=Math.min(Math.max(G.menuT*0.6-0.4,0)/0.5,1);
+  if(titleA>0){
+    ctx.globalAlpha=titleA;
+    ctx.font='bold 68px monospace';ctx.fillStyle=CFG.C.empikRed;
+    ctx.strokeStyle=CFG.C.outline;ctx.lineWidth=4;
+    ctx.strokeText('EMPIK',W/2-95,ty+85);ctx.fillText('EMPIK',W/2-95,ty+85);
+    ctx.fillStyle=CFG.C.gold;
+    ctx.strokeText('QUEST',W/2+105,ty+85);ctx.fillText('QUEST',W/2+105,ty+85);
+    ctx.globalAlpha=1;
+    // Subtitle
+    ctx.font='14px monospace';ctx.fillStyle=CFG.C.text;
+    ctx.fillText('Z B I E R A J   Z A G U B I O N E   S T R O N Y',W/2,ty+108);
+    // Divider
+    ctx.strokeStyle=CFG.C.shelf;ctx.lineWidth=2;ctx.beginPath();
+    ctx.moveTo(W/2-200,ty+115);ctx.lineTo(W/2+200,ty+115);ctx.stroke();
+  }
+  // Controls
+  const ctrlA=Math.min(Math.max(G.menuT*0.6-0.8,0)/0.4,1);
+  if(ctrlA>0){
+    ctx.globalAlpha=ctrlA;
+    const cby=ty+125;
+    fRect(ctx,W/2-200,cby,400,110,'rgba(255,255,255,0.9)');
+    ctx.strokeStyle=CFG.C.shelf;ctx.lineWidth=2;ctx.strokeRect(W/2-200,cby,400,110);
+    ctx.font='13px monospace';ctx.fillStyle=CFG.C.text;const cl=cby+22;
+    ctx.fillText('RUCH: A/D lub Strzałki  |  SKOK: Spacja/W',W/2,cl);
+    ctx.fillText('ZRYW: Shift (nietykalność!)',W/2,cl+20);
+    ctx.fillText('SKOK OD ŚCIANY: Skocz przy ścianie',W/2,cl+40);
+    ctx.fillStyle=CFG.C.gold;ctx.fillText('SKOCZ NA wroga lub ZRYW by go zniszczyć',W/2,cl+60);
+    ctx.fillStyle=CFG.C.empikRed;ctx.fillText('ZRYW przez pociski!',W/2,cl+80);
+    ctx.globalAlpha=1;
+  }
+  // Start prompt
+  if(G.menuT>1.5){
+    ctx.font='bold 22px monospace';
+    ctx.fillStyle=CFG.C.gold;ctx.strokeStyle=CFG.C.outline;ctx.lineWidth=3;
+    ctx.globalAlpha=0.6+Math.sin(G.menuT*4)*0.4;
+    ctx.strokeText('[ NACIŚNIJ ENTER LUB SPACJĘ ]',W/2,H*0.88);
+    ctx.fillText('[ NACIŚNIJ ENTER LUB SPACJĘ ]',W/2,H*0.88);
+    ctx.globalAlpha=1;
+  }
+  ctx.restore();
+  // Particles
+  if(Math.random()>0.9)emit(Math.random()*W,Math.random()*H,CFG.C.page,1,1,40,3,'page');
+  for(let i=particles.length-1;i>=0;i--){particles[i].update();particles[i].draw(ctx);if(particles[i].life<=0)particles.splice(i,1);}
+  postFX();
+}
+function drawMenuBook(bx,by,openT){
+  ctx.save();ctx.translate(bx,by);
+  const bw=55,bh=70;
+  const angle=openT*0.6;
+  // Shadow
+  ctx.fillStyle='rgba(0,0,0,0.3)';ctx.beginPath();ctx.ellipse(0,bh/2+8,bw*0.7,5,0,0,6.28);ctx.fill();
+  // Left cover
+  ctx.save();ctx.rotate(-angle);
+  fRect(ctx,-bw,-bh/2,bw,bh,CFG.C.empikRed,CFG.C.outline);
+  ctx.fillStyle=CFG.C.gold;ctx.font='bold 10px monospace';ctx.textAlign='center';
+  ctx.fillText('EMPIK',-bw/2,-3);ctx.fillText('QUEST',-bw/2,10);
+  ctx.textAlign='left';ctx.restore();
+  // Right cover
+  ctx.save();ctx.rotate(angle);
+  fRect(ctx,0,-bh/2,bw,bh,CFG.C.empikRed,CFG.C.outline);
+  ctx.restore();
+  // Pages (when open)
+  if(openT>0.2){
+    const pa=Math.min((openT-0.2)/0.5,1);
+    ctx.globalAlpha=pa;
+    ctx.save();ctx.rotate(-angle*0.6);
+    ctx.fillStyle=CFG.C.page;ctx.fillRect(-bw+4,-bh/2+4,bw-8,bh-8);
+    ctx.fillStyle=CFG.C.pageDark;
+    for(let ly=-bh/2+12;ly<bh/2-8;ly+=7)ctx.fillRect(-bw+10,ly,bw*0.55,2);
+    ctx.restore();
+    ctx.save();ctx.rotate(angle*0.6);
+    ctx.fillStyle=CFG.C.page;ctx.fillRect(4,-bh/2+4,bw-8,bh-8);
+    ctx.fillStyle=CFG.C.pageDark;
+    for(let ly=-bh/2+12;ly<bh/2-8;ly+=7)ctx.fillRect(10,ly,bw*0.55,2);
+    ctx.restore();
+    ctx.globalAlpha=1;
+  }
+  // Spine
+  fRect(ctx,-3,-bh/2,6,bh,CFG.C.empikRedDark,CFG.C.outline);
+  ctx.restore();
+}
+
+// ============================================================
+// LEVEL SELECT SCREEN
+// ============================================================
+function drawLevelSelect(){
+  G.menuT+=0.02;drawBG();
+  ctx.save();ctx.textAlign='center';
+  ctx.font='bold 36px monospace';ctx.fillStyle=CFG.C.empikRed;ctx.strokeStyle=CFG.C.outline;ctx.lineWidth=3;
+  ctx.strokeText('WYBIERZ ROZDZIAŁ',W/2,H*0.15);ctx.fillText('WYBIERZ ROZDZIAŁ',W/2,H*0.15);
+  const cardW=160,cardH=180,gap=30;
+  const totalW=G.totalLevels*cardW+(G.totalLevels-1)*gap;
+  const startX=W/2-totalW/2;
+  const cardsY=H*0.32;
+  for(let i=0;i<G.totalLevels;i++){
+    const cx2=startX+i*(cardW+gap);
+    const sel=i===G.selectedLevel;
+    const hover=sel?Math.sin(G.menuT*4)*3:0;
+    fRect(ctx,cx2,cardsY+hover,cardW,cardH,sel?'rgba(255,255,255,0.95)':'rgba(255,255,255,0.7)',sel?CFG.C.empikRed:CFG.C.shelf);
+    if(sel){ctx.lineWidth=3;ctx.strokeStyle=CFG.C.empikRed;ctx.strokeRect(cx2,cardsY+hover,cardW,cardH);}
+    ctx.font='bold 40px monospace';ctx.fillStyle=sel?CFG.C.gold:CFG.C.text+'66';
+    ctx.fillText(`${i+1}`,cx2+cardW/2,cardsY+hover+55);
+    ctx.font='bold 12px monospace';ctx.fillStyle=sel?CFG.C.empikRed:CFG.C.text+'44';
+    ctx.fillText(levelNames[i],cx2+cardW/2,cardsY+hover+85);
+    ctx.font='11px monospace';ctx.fillStyle=sel?CFG.C.text:CFG.C.text+'44';
+    ctx.fillText(levelDesc[i],cx2+cardW/2,cardsY+hover+105);
+    const dots=i+1;const dotStartX=cx2+cardW/2-(dots*12)/2;
+    for(let d=0;d<dots;d++){
+      fCirc(ctx,dotStartX+d*12+5,cardsY+hover+130,4,sel?CFG.C.gold:CFG.C.gold+'44');
+    }
+    ctx.font='9px monospace';ctx.fillStyle=CFG.C.text+'66';ctx.fillText('TRUDNOŚĆ',cx2+cardW/2,cardsY+hover+150);
+    if(sel){
+      ctx.fillStyle=CFG.C.empikRed;ctx.beginPath();ctx.moveTo(cx2+cardW/2,cardsY+hover-6);ctx.lineTo(cx2+cardW/2-8,cardsY+hover-16);ctx.lineTo(cx2+cardW/2+8,cardsY+hover-16);ctx.closePath();ctx.fill();
+    }
+  }
+  ctx.font='bold 16px monospace';ctx.fillStyle=CFG.C.text;
+  ctx.fillText('< A/LEWO    WYBIERZ    D/PRAWO >',W/2,H*0.78);
+  ctx.font='bold 20px monospace';ctx.fillStyle=CFG.C.gold;
+  ctx.globalAlpha=0.6+Math.sin(G.menuT*4)*0.4;
+  ctx.fillText('[ ENTER / SPACJA BY ZACZĄĆ ]',W/2,H*0.85);ctx.globalAlpha=1;
+  ctx.font='12px monospace';ctx.fillStyle=CFG.C.text+'66';
+  ctx.fillText('ESC by wrócić',W/2,H*0.91);
+  ctx.restore();
+  for(let i=particles.length-1;i>=0;i--){particles[i].update();particles[i].draw(ctx);if(particles[i].life<=0)particles.splice(i,1);}
+  postFX();
+}
+
+// ============================================================
+// OTHER SCREENS
+// ============================================================
+function drawGameOver(){
+  G.stateT++;ctx.save();ctx.textAlign='center';
+  // Dim background and add panel
+  ctx.fillStyle='rgba(0,0,0,0.4)';ctx.fillRect(0,0,W,H);
+  fRect(ctx,W/2-280,H*0.22,560,H*0.55,'rgba(255,255,255,0.92)',CFG.C.empikRed);
+  ctx.font='bold 48px monospace';ctx.fillStyle=CFG.C.empikRed;ctx.strokeStyle=CFG.C.outline;ctx.lineWidth=4;
+  ctx.strokeText('HISTORIA ZAGUBIONA',W/2,H*0.33);ctx.fillText('HISTORIA ZAGUBIONA',W/2,H*0.33);
+  ctx.font='20px monospace';ctx.fillStyle=CFG.C.gold;ctx.lineWidth=3;
+  ctx.strokeText(`WYNIK: ${G.score}`,W/2,H*0.45);ctx.fillText(`WYNIK: ${G.score}`,W/2,H*0.45);
+  ctx.strokeText(`ROZDZIAŁ: ${G.level+1} - ${levelNames[G.level]}`,W/2,H*0.52);ctx.fillText(`ROZDZIAŁ: ${G.level+1} - ${levelNames[G.level]}`,W/2,H*0.52);
+  if(G.stateT>60){
+    ctx.font='bold 18px monospace';ctx.fillStyle=CFG.C.gold;
+    ctx.globalAlpha=0.6+Math.sin(G.stateT*0.05)*0.4;
+    ctx.fillText('[ ENTER/SPACJA BY SPRÓBOWAĆ PONOWNIE ]',W/2,H*0.66);ctx.globalAlpha=1;
+    ctx.font='13px monospace';ctx.fillStyle=CFG.C.text+'88';ctx.fillText('ESC by wybrać rozdział',W/2,H*0.72);
+  }
+  ctx.restore();
+}
+function drawLvlComplete(){
+  G.stateT++;ctx.save();ctx.textAlign='center';
+  ctx.fillStyle='rgba(0,0,0,0.3)';ctx.fillRect(0,0,W,H);
+  fRect(ctx,W/2-260,H*0.22,520,H*0.48,'rgba(255,255,255,0.92)',CFG.C.teal);
+  ctx.font='bold 44px monospace';ctx.fillStyle=CFG.C.teal;ctx.strokeStyle=CFG.C.outline;ctx.lineWidth=4;
+  ctx.strokeText('ROZDZIAŁ UKOŃCZONY',W/2,H*0.33);ctx.fillText('ROZDZIAŁ UKOŃCZONY',W/2,H*0.33);
+  ctx.font='22px monospace';ctx.fillStyle=CFG.C.gold;ctx.lineWidth=3;
+  ctx.strokeText(`WYNIK: ${G.score}`,W/2,H*0.47);ctx.fillText(`WYNIK: ${G.score}`,W/2,H*0.47);
+  if(G.stateT>60){ctx.font='bold 18px monospace';ctx.fillStyle=CFG.C.gold;ctx.globalAlpha=0.6+Math.sin(G.stateT*0.05)*0.4;ctx.fillText('[ ENTER/SPACJA → NASTĘPNY ROZDZIAŁ ]',W/2,H*0.62);ctx.globalAlpha=1;}
+  ctx.restore();
+  if(Math.random()>0.7)emit(Math.random()*W,Math.random()*H,CFG.C.gold,2,2,30,3,'page');
+}
+function drawVictory(){
+  G.stateT++;ctx.save();ctx.textAlign='center';
+  ctx.fillStyle='rgba(0,0,0,0.3)';ctx.fillRect(0,0,W,H);
+  fRect(ctx,W/2-300,H*0.15,600,H*0.7,'rgba(255,255,255,0.92)',CFG.C.gold);
+  ctx.font='bold 52px monospace';ctx.fillStyle=CFG.C.gold;ctx.strokeStyle=CFG.C.outline;ctx.lineWidth=4;
+  ctx.strokeText('KSIĘGA OCALONA!',W/2,H*0.26);ctx.fillText('KSIĘGA OCALONA!',W/2,H*0.26);
+  ctx.font='bold 26px monospace';ctx.fillStyle=CFG.C.empikRed;ctx.lineWidth=3;
+  ctx.strokeText('EMPIK QUEST UKOŃCZONY',W/2,H*0.36);ctx.fillText('EMPIK QUEST UKOŃCZONY',W/2,H*0.36);
+  ctx.font='22px monospace';ctx.fillStyle=CFG.C.gold;ctx.lineWidth=3;
+  ctx.strokeText(`WYNIK KOŃCOWY: ${G.score}`,W/2,H*0.48);ctx.fillText(`WYNIK KOŃCOWY: ${G.score}`,W/2,H*0.48);
+  ctx.font='16px monospace';ctx.fillStyle=CFG.C.text;
+  ctx.fillText('Wszystkie zagubione strony zostały odnalezione.',W/2,H*0.56);
+  ctx.fillText('Wiedza jest bezpieczna... na razie.',W/2,H*0.61);
+  if(G.stateT>90){ctx.font='bold 18px monospace';ctx.fillStyle=CFG.C.gold;ctx.globalAlpha=0.6+Math.sin(G.stateT*0.05)*0.4;ctx.fillText('[ ENTER/SPACJA BY ZAGRAĆ PONOWNIE ]',W/2,H*0.78);ctx.globalAlpha=1;}
+  ctx.restore();
+  if(Math.random()>0.5)emit(Math.random()*W,Math.random()*H,Math.random()>0.5?CFG.C.gold:CFG.C.page,2,2,40,3,'page');
+}
+function drawLvlTitle(){
+  if(G.stateT<120){const a=G.stateT<30?G.stateT/30:G.stateT>90?(120-G.stateT)/30:1;ctx.save();ctx.globalAlpha=a;ctx.textAlign='center';
+    ctx.font='bold 40px monospace';ctx.fillStyle=CFG.C.empikRed;ctx.strokeStyle=CFG.C.outline;ctx.lineWidth=3;
+    ctx.strokeText(`ROZDZIAŁ ${G.level+1}`,W/2,H*0.38);ctx.fillText(`ROZDZIAŁ ${G.level+1}`,W/2,H*0.38);
+    ctx.font='20px monospace';ctx.fillStyle=CFG.C.gold;ctx.lineWidth=2;
+    ctx.strokeText(levelNames[G.level]||'',W/2,H*0.45);ctx.fillText(levelNames[G.level]||'',W/2,H*0.45);
+    ctx.restore();}
+}
+
+// ============================================================
+// PAUSE SCREEN
+// ============================================================
+function drawPause(){
+  G.menuT+=0.02;
+  // Dim the game underneath
+  ctx.fillStyle='rgba(0,0,0,0.5)';ctx.fillRect(0,0,W,H);
+  // Panel
+  const pw=320,ph=260,px2=W/2-pw/2,py2=H/2-ph/2;
+  fRect(ctx,px2,py2,pw,ph,'rgba(255,255,255,0.95)',CFG.C.empikRed);
+  ctx.save();ctx.textAlign='center';
+  // Title
+  ctx.font='bold 32px monospace';ctx.fillStyle=CFG.C.empikRed;
+  ctx.fillText('PAUZA',W/2,py2+45);
+  // Menu options
+  const opts=['KONTYNUUJ','RESTART','WYJDŹ DO MENU'];
+  for(let i=0;i<3;i++){
+    const oy=py2+90+i*52;
+    const sel=G.pauseSel===i;
+    if(sel){
+      fRect(ctx,px2+20,oy-18,pw-40,40,CFG.C.empikRed);
+      ctx.font='bold 18px monospace';ctx.fillStyle=CFG.C.white;
+    } else {
+      fRect(ctx,px2+20,oy-18,pw-40,40,'rgba(0,0,0,0.05)',CFG.C.outline+'44');
+      ctx.font='18px monospace';ctx.fillStyle=CFG.C.text;
+    }
+    ctx.fillText(opts[i],W/2,oy+6);
+  }
+  // Hint
+  ctx.font='11px monospace';ctx.fillStyle=CFG.C.text+'88';
+  ctx.fillText('↑↓ wybierz  •  ENTER potwierdź  •  ESC wróć',W/2,py2+ph-20);
+  ctx.restore();
+}
+
+// ============================================================
+// UPDATE
+// ============================================================
+function updateGame(){
+  G.stateT++;const p=G.player;
+  for(const pl of G.platforms)pl.update();
+  p.update(G.platforms);
+  if(p.y>G.lh+100){playerHit();if(G.state==='playing'){const l=buildLevel(G.level);p.x=l.playerStart.x;p.y=l.playerStart.y;p.vx=0;p.vy=0;}return;}
+  for(const e of G.enemies){e.update();if(e.alive&&ov(p,e.rect())){if(p.dashT>0||(p.vy>2&&p.y+p.h-10<e.y+e.h/2)){e.alive=false;p.vy=-8;G.score+=50;emit(e.x+e.w/2,e.y+e.h/2,e.color,15,5,25,3);Audio.explode();}else playerHit();}}
+  for(const t of G.turrets){t.update(G.bullets);if(t.alive&&ov(p,t.rect())){if(p.dashT>0){t.alive=false;G.score+=100;emit(t.x+t.w/2,t.y+t.h/2,t.color,20,5,25,4);Audio.explode();}else playerHit();}}
+  for(let i=G.bullets.length-1;i>=0;i--){
+    const b=G.bullets[i];b.update();
+    if(b.x<-50||b.x>G.lw+50||b.y<-50||b.y>G.lh+50){G.bullets.splice(i,1);continue;}
+    let hp=false;for(const pl of G.platforms){if(ov(b.rect(),pl)){hp=true;break;}}
+    if(hp){emit(b.x,b.y,b.color,5,3,10,2);G.bullets.splice(i,1);continue;}
+    if(p.dashT>0&&ov(p,b.rect())){G.bullets.splice(i,1);emit(b.x,b.y,CFG.C.gold,3,2,8,2);continue;}
+    if(b.alive&&ov(p,b.rect())){playerHit();emit(b.x,b.y,b.color,6,3,12,2);G.bullets.splice(i,1);continue;}
+  }
+  // Combo timer
+  if(G.comboTimer>0){G.comboTimer--;if(G.comboTimer<=0)G.combo=0;}
+  // Empik card timer
+  if(G.empikCardActive>0)G.empikCardActive--;
+  // Combo popups
+  G.comboPopups=G.comboPopups.filter(p2=>{p2.life--;p2.y-=0.8;return p2.life>0;});
+  // Collectibles
+  for(const c of G.collectibles){c.update();if(!c.collected&&ov(p,c)){c.collected=true;Audio.collect();
+    const cx2=c.x+c.w/2,cy2=c.y+c.h/2;
+    if(c.type==='health'&&G.lives<CFG.MAX_LIVES){
+      G.lives++;emit(cx2,cy2,CFG.C.teal,10,3,20,3,'star');
+    } else if(c.type==='card'){
+      // Karta Mój Empik — 10s double points
+      G.empikCardActive=600;G.score+=25;p.booksCollected++;
+      emit(cx2,cy2,CFG.C.empikRed,15,4,25,4,'star');
+      G.comboPopups.push({x:cx2,y:cy2,text:'KARTA EMPIK! x2',life:90,color:CFG.C.empikRed});
+    } else {
+      // Book or gold book
+      const mult=G.empikCardActive>0?2:1;
+      const basePoints=c.type==='gold'?50:10;
+      // Combo
+      G.combo++;G.comboTimer=90; // 1.5s window
+      const comboMult=Math.min(G.combo,5);
+      const pts=basePoints*comboMult*mult;
+      G.score+=pts;p.booksCollected++;
+      emit(cx2,cy2,c.type==='gold'?'#f0c040':CFG.C.gold,c.type==='gold'?15:8,3,18,3,'page');
+      if(G.combo>=2)G.comboPopups.push({x:cx2,y:cy2-10,text:'x'+comboMult+(mult>1?' x2':'')+'  +'+pts,life:60,color:comboMult>=4?'#f0c040':CFG.C.empikRed});
+    }
+  }}
+  if(G.exit){G.exit.update();if(ov(p,G.exit)){Audio.lvlComplete();if(G.level<G.totalLevels-1){G.state='levelcomplete';G.stateT=0;emit(p.x+p.w/2,p.y+p.h/2,CFG.C.gold,25,5,35,4,'star');}else{G.state='victory';G.stateT=0;emit(p.x+p.w/2,p.y+p.h/2,CFG.C.gold,40,6,45,5,'star');}}}
+  updateCam(p,G.lw,G.lh);
+  for(let i=particles.length-1;i>=0;i--){particles[i].update();if(particles[i].life<=0)particles.splice(i,1);}
+}
+
+// ============================================================
+// DRAW GAME
+// ============================================================
+function drawGame(){
+  drawBG();ctx.save();
+  const sx=cam.shake>0.5?(Math.random()-0.5)*cam.shake:0,sy=cam.shake>0.5?(Math.random()-0.5)*cam.shake:0;
+  ctx.translate(-cam.x+sx,-cam.y+sy);
+  for(const p of G.platforms)p.draw(ctx);
+  for(const t of G.turrets)t.draw(ctx);
+  for(const b of G.bullets)b.draw(ctx);
+  for(const c of G.collectibles)c.draw(ctx);
+  for(const e of G.enemies)e.draw(ctx);
+  if(G.exit)G.exit.draw(ctx);
+  if(G.state==='playing')G.player.draw(ctx);
+  for(const p of particles)p.draw(ctx);
+  ctx.restore();
+  drawLighting();drawComboPopups();drawHUD();drawTutorial();drawLvlTitle();postFX();
+}
+
+// ============================================================
+// COMBO POPUPS
+// ============================================================
+function drawComboPopups(){
+  ctx.save();ctx.textAlign='center';
+  for(const p of G.comboPopups){
+    const a=p.life/60;
+    ctx.globalAlpha=Math.min(a*2,1);
+    ctx.font='bold 16px monospace';ctx.fillStyle=p.color;ctx.strokeStyle=CFG.C.outline;ctx.lineWidth=3;
+    const sx=p.x-cam.x,sy=p.y-cam.y;
+    ctx.strokeText(p.text,sx,sy);ctx.fillText(p.text,sx,sy);
+  }
+  // Empik card active indicator
+  if(G.empikCardActive>0){
+    ctx.globalAlpha=0.7+Math.sin(G.stateT*0.15)*0.3;
+    ctx.font='bold 14px monospace';ctx.fillStyle=CFG.C.empikRed;ctx.strokeStyle=CFG.C.outline;ctx.lineWidth=3;
+    const txt='KARTA EMPIK x2  '+Math.ceil(G.empikCardActive/60)+'s';
+    ctx.strokeText(txt,W/2,H-20);ctx.fillText(txt,W/2,H-20);
+  }
+  ctx.restore();
+}
+
+// ============================================================
+// TUTORIAL (level 1 only)
+// ============================================================
+function drawTutorial(){
+  if(G.level!==0||!G.player)return;
+  const p=G.player,t=G.stateT;
+  ctx.save();ctx.textAlign='center';ctx.font='bold 14px monospace';
+  ctx.fillStyle='rgba(255,255,255,0.9)';ctx.strokeStyle=CFG.C.outline;ctx.lineWidth=3;
+  const px2=p.x+p.w/2-cam.x,py2=p.y-cam.y;
+  // Show tips based on progress
+  if(t>30&&t<200&&!G.tutorialShown.move){
+    ctx.strokeText('← → lub A/D by się ruszać',W/2,H*0.2);ctx.fillText('← → lub A/D by się ruszać',W/2,H*0.2);
+    if(Math.abs(p.vx)>2)G.tutorialShown.move=true;
+  }
+  else if(G.tutorialShown.move&&!G.tutorialShown.jump&&t<400){
+    ctx.strokeText('SPACJA by skoczyć',W/2,H*0.2);ctx.fillText('SPACJA by skoczyć',W/2,H*0.2);
+    if(!p.onGround&&p.vy<-2)G.tutorialShown.jump=true;
+  }
+  else if(G.tutorialShown.jump&&!G.tutorialShown.dash&&t<700){
+    ctx.strokeText('SHIFT = ZRYW (nietykalność!)',W/2,H*0.2);ctx.fillText('SHIFT = ZRYW (nietykalność!)',W/2,H*0.2);
+    if(p.dashT>0)G.tutorialShown.dash=true;
+  }
+  else if(G.tutorialShown.dash&&!G.tutorialShown.collect&&t<1000){
+    ctx.strokeText('Zbieraj książki do koszyka!',W/2,H*0.2);ctx.fillText('Zbieraj książki do koszyka!',W/2,H*0.2);
+    if(p.booksCollected>0)G.tutorialShown.collect=true;
+  }
+  else if(G.tutorialShown.collect&&!G.tutorialShown.kasa&&t<1500){
+    ctx.strokeText('Dotrzyj do KASY by ukończyć rozdział',W/2,H*0.2);ctx.fillText('Dotrzyj do KASY by ukończyć rozdział',W/2,H*0.2);
+    G.tutorialShown.kasa=true;
+  }
+  ctx.restore();
+}
+
+// ============================================================
+// LEVEL SUMMARY (replaces simple levelcomplete)
+// ============================================================
+function drawLevelSummary(){
+  G.stateT++;
+  ctx.save();ctx.textAlign='center';
+  ctx.fillStyle='rgba(0,0,0,0.4)';ctx.fillRect(0,0,W,H);
+  const pw=400,ph=340,px2=W/2-pw/2,py2=H/2-ph/2;
+  fRect(ctx,px2,py2,pw,ph,'rgba(255,255,255,0.95)',CFG.C.teal);
+
+  ctx.font='bold 32px monospace';ctx.fillStyle=CFG.C.teal;
+  ctx.fillText('ROZDZIAŁ UKOŃCZONY',W/2,py2+40);
+
+  // Stats
+  const elapsed=Math.floor((Date.now()-G.levelStartTime)/1000);
+  const totalC=G.collectibles?G.collectibles.length:0;
+  const gotC=G.collectibles?G.collectibles.filter(c=>c.collected).length:0;
+  const pct=totalC>0?Math.floor(gotC/totalC*100):0;
+
+  ctx.font='16px monospace';ctx.fillStyle=CFG.C.text;
+  ctx.fillText(`CZAS: ${Math.floor(elapsed/60)}:${(elapsed%60).toString().padStart(2,'0')}`,W/2,py2+80);
+  ctx.fillText(`ZEBRANE: ${gotC}/${totalC} (${pct}%)`,W/2,py2+105);
+  ctx.fillText(`OBRAŻENIA: ${G.levelHits}`,W/2,py2+130);
+  ctx.font='bold 20px monospace';ctx.fillStyle=CFG.C.gold;
+  ctx.fillText(`WYNIK: ${G.score}`,W/2,py2+160);
+
+  // Stars (1-3)
+  const stars = pct>=90&&G.levelHits===0?3 : pct>=60&&G.levelHits<=1?2 : 1;
+  const starY=py2+200;
+  for(let i=0;i<3;i++){
+    const sx=W/2+(i-1)*50;
+    const active=i<stars;
+    // Star shape
+    ctx.fillStyle=active?CFG.C.gold:'#d0c8b8';
+    ctx.strokeStyle=CFG.C.outline;ctx.lineWidth=2;
+    ctx.beginPath();
+    for(let j=0;j<5;j++){
+      const a=j*1.256-1.57,r1=18,r2=8;
+      ctx.lineTo(sx+Math.cos(a)*r1,starY+Math.sin(a)*r1);
+      ctx.lineTo(sx+Math.cos(a+0.628)*r2,starY+Math.sin(a+0.628)*r2);
+    }
+    ctx.closePath();ctx.fill();ctx.stroke();
+  }
+  ctx.font='12px monospace';ctx.fillStyle=CFG.C.text+'88';
+  ctx.fillText(stars===3?'PERFEKCYJNIE!':stars===2?'DOBRA ROBOTA!':'UKOŃCZONO',W/2,starY+30);
+
+  // Paragon animation (receipt)
+  if(G.stateT>30){
+    const rh=Math.min((G.stateT-30)*2,80);
+    const rx=W/2+130,ry=py2+60;
+    fRect(ctx,rx,ry,60,rh,CFG.C.page,CFG.C.outline);
+    ctx.font='6px monospace';ctx.fillStyle=CFG.C.text;ctx.textAlign='left';
+    if(rh>15)ctx.fillText('EMPIK',rx+5,ry+12);
+    if(rh>25)ctx.fillText('--------',rx+5,ry+20);
+    if(rh>35)ctx.fillText(`KSI: ${gotC}`,rx+5,ry+30);
+    if(rh>45)ctx.fillText(`PKT: ${G.score}`,rx+5,ry+40);
+    if(rh>60)ctx.fillText('--------',rx+5,ry+52);
+    if(rh>70)ctx.fillText('DZIEKUJEMY!',rx+3,ry+62);
+    ctx.textAlign='center';
+  }
+
+  if(G.stateT>80){
+    ctx.font='bold 16px monospace';ctx.fillStyle=CFG.C.gold;
+    ctx.globalAlpha=0.6+Math.sin(G.stateT*0.05)*0.4;
+    ctx.fillText('[ ENTER/SPACJA → DALEJ ]',W/2,py2+ph-25);ctx.globalAlpha=1;
+  }
+  ctx.restore();
+  if(Math.random()>0.8)emit(Math.random()*W,Math.random()*H,CFG.C.gold,1,2,25,3,'page');
+}
+
+// ============================================================
+// INPUT HANDLERS
+// ============================================================
+let lsLeft=false,lsRight=false;
+addEventListener('keydown',e=>{
+  if(e.code==='Enter'||e.code==='Space'){
+    if(G.state==='menu'){Audio.menu();G.state='levelselect';G.selectedLevel=0;G.stateT=0;particles.length=0;}
+    else if(G.state==='levelselect'){Audio.menu();G.level=G.selectedLevel;restartGame();}
+    else if(G.state==='gameover'&&G.stateT>60){Audio.menu();restartGame();}
+    else if(G.state==='levelcomplete'&&G.stateT>80){Audio.menu();G.level++;startLevel(G.level);}
+    else if(G.state==='victory'&&G.stateT>90){Audio.menu();G.state='menu';G.menuT=0;particles.length=0;}
+  }
+  if(e.code==='Escape'){
+    if(G.state==='playing'){Audio.select();G.state='paused';G.pauseSel=0;}
+    else if(G.state==='paused'){Audio.select();G.state='playing';}
+    else if(G.state==='levelselect'){Audio.select();G.state='menu';G.menuT=0;}
+    else if(G.state==='gameover'||G.state==='levelcomplete'){Audio.select();G.state='levelselect';G.stateT=0;particles.length=0;}
+  }
+  // Pause menu navigation
+  if(G.state==='paused'){
+    if(e.code==='ArrowUp'||e.code==='KeyW'){G.pauseSel=(G.pauseSel+2)%3;Audio.select();}
+    if(e.code==='ArrowDown'||e.code==='KeyS'){G.pauseSel=(G.pauseSel+1)%3;Audio.select();}
+    if(e.code==='Enter'||e.code==='Space'){
+      Audio.menu();
+      if(G.pauseSel===0)G.state='playing';
+      else if(G.pauseSel===1){restartGame();}
+      else{G.state='levelselect';G.stateT=0;particles.length=0;}
+    }
+  }
+  if(G.state==='levelselect'){
+    if((e.code==='ArrowRight'||e.code==='KeyD')&&!lsRight){lsRight=true;G.selectedLevel=Math.min(G.totalLevels-1,G.selectedLevel+1);Audio.select();}
+    if((e.code==='ArrowLeft'||e.code==='KeyA')&&!lsLeft){lsLeft=true;G.selectedLevel=Math.max(0,G.selectedLevel-1);Audio.select();}
+  }
+});
+addEventListener('keyup',e=>{
+  if(e.code==='ArrowRight'||e.code==='KeyD')lsRight=false;
+  if(e.code==='ArrowLeft'||e.code==='KeyA')lsLeft=false;
+});
+
+// ============================================================
+// GAME LOOP
+// ============================================================
+// Frame rate lock at 60fps
+let lastFrameTime=0;
+const FRAME_MS=1000/60;
+function loop(now){
+  requestAnimationFrame(loop);
+  if(now-lastFrameTime<FRAME_MS)return;
+  lastFrameTime=now-(now-lastFrameTime)%FRAME_MS;
+  switch(G.state){
+    case'menu':drawMenu();break;
+    case'levelselect':drawLevelSelect();break;
+    case'playing':updateGame();drawGame();break;
+    case'paused':drawGame();drawPause();break;
+    case'gameover':updateGame();drawGame();drawGameOver();break;
+    case'levelcomplete':
+      drawBG();drawLevelSummary();
+      for(let i=particles.length-1;i>=0;i--){particles[i].update();particles[i].draw(ctx);if(particles[i].life<=0)particles.splice(i,1);}
+      postFX();break;
+    case'victory':
+      drawBG();drawVictory();
+      for(let i=particles.length-1;i>=0;i--){particles[i].update();particles[i].draw(ctx);if(particles[i].life<=0)particles.splice(i,1);}
+      postFX();break;
+  }
+}
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
