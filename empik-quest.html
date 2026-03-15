@@ -6,7 +6,7 @@
 <title>EMPIK QUEST — Księga Przygód</title>
 <style>
 *{margin:0;padding:0;box-sizing:border-box}
-html,body{width:100%;height:100%;overflow:hidden;background:#5ba8f7}
+html,body{width:100%;height:100%;overflow:hidden;background:#e8ddd0}
 canvas{display:block;width:100%;height:100%}
 </style>
 </head>
@@ -21,7 +21,7 @@ const CFG = {
   WALL_JUMP_X: 8, WALL_JUMP_Y: -12,
   DASH_SPEED: 15, DASH_DURATION: 8, DASH_COOLDOWN: 45,
   MAX_LIVES: 3,
-  C: { bg:'#5ba8f7', shelf:'#8B5E3C', shelfLight:'#A87B52', shelfDark:'#6B4226',
+  C: { bg:'#e8ddd0', shelf:'#8B5E3C', shelfLight:'#A87B52', shelfDark:'#6B4226',
        plat:'#8B5E3C', platLight:'#A87B52', platTop:'#C4A070',
        player:'#e63946', playerLight:'#f06070', playerDark:'#b82030',
        empikRed:'#e63946', empikRedDark:'#b02030',
@@ -166,15 +166,38 @@ class Platform {
   draw(cx){
     cx.save();
     const isMoving=!!this.moving;
-    const fill=isMoving?CFG.C.platLight:CFG.C.shelf;
-    // Main solid block
+    const fill=isMoving?'#c8a878':CFG.C.shelf;
+    const fillTop=isMoving?'#d8c098':CFG.C.platTop;
+    // Main shelf body
     fRect(cx,this.x,this.y,this.w,this.h,fill,CFG.C.outline);
-    // Top highlight strip
-    cx.fillStyle=isMoving?'#a89070':CFG.C.platTop;
-    cx.fillRect(this.x+2,this.y+2,this.w-4,3);
-    // Bottom shadow strip
-    cx.fillStyle=CFG.C.shelfDark;
-    cx.fillRect(this.x+2,this.y+this.h-3,this.w-4,2);
+    // Top highlight
+    cx.fillStyle=fillTop;cx.fillRect(this.x+2,this.y+2,this.w-4,3);
+    // Bottom shadow
+    cx.fillStyle=CFG.C.shelfDark;cx.fillRect(this.x+2,this.y+this.h-3,this.w-4,2);
+    // Books on thin platforms (bright, distinct, with outlines)
+    if(this.h<=30&&this.w>50){
+      let bx=this.x+4;
+      const bookCols=['#e63946','#2980b9','#27ae60','#8e44ad','#e67e22','#d4a017','#1abc9c','#c0392b'];
+      while(bx<this.x+this.w-8){
+        const bwid=4+prand(bx*11+this.cseed)*4;
+        const bci=Math.floor(prand(bx*7+this.cseed)*bookCols.length);
+        const bh=this.h-8;
+        cx.fillStyle=bookCols[bci];
+        cx.fillRect(bx,this.y+4,bwid,bh);
+        cx.strokeStyle=CFG.C.outline;cx.lineWidth=1;cx.strokeRect(bx,this.y+4,bwid,bh);
+        // Spine highlight
+        cx.fillStyle='rgba(255,255,255,0.25)';cx.fillRect(bx+1,this.y+4,1,bh);
+        bx+=bwid+2;
+      }
+    }
+    // Big platforms (ground) — Empik store floor look
+    if(this.h>30){
+      // Subtle tile pattern
+      cx.fillStyle='rgba(255,255,255,0.06)';
+      for(let tx=this.x+10;tx<this.x+this.w-5;tx+=20){
+        cx.fillRect(tx,this.y+6,1,this.h-10);
+      }
+    }
     cx.restore();
   }
 }
@@ -654,61 +677,85 @@ function ov(a,b){return a.x<b.x+b.w&&a.x+a.w>b.x&&a.y<b.y+b.h&&a.y+a.h>b.y;}
 // BACKGROUND — Clean parallax library
 // ============================================================
 function drawBG(){
-  // Bright sky gradient
+  // Bright interior gradient — like store lighting
   const sg=ctx.createLinearGradient(0,0,0,H);
-  sg.addColorStop(0,'#4a98e8');sg.addColorStop(0.6,'#7ec0f7');sg.addColorStop(1,'#b8dff8');
+  sg.addColorStop(0,'#e8ddd0');sg.addColorStop(0.4,'#f0e8dc');sg.addColorStop(1,'#d8cfc0');
   ctx.fillStyle=sg;ctx.fillRect(0,0,W,H);
-  // Fluffy clouds
-  drawClouds(0.03,H*0.1,'#ffffff',0.7,180);
-  drawClouds(0.06,H*0.2,'#f0f4ff',0.5,120);
-  drawClouds(0.1,H*0.35,'#e8eef8',0.4,90);
-  // Rolling green hills (parallax)
-  drawHills(0.04,H*0.65,'#2e8b3c','#3ca050',200);
-  drawHills(0.1,H*0.72,'#3ca050','#4caf50',140);
-  drawHills(0.18,H*0.80,'#4caf50','#5bbf60',90);
+  // Store wall pattern (subtle)
+  ctx.fillStyle='rgba(0,0,0,0.015)';
+  const gy=(-cam.y*0.03)%40;
+  for(let y=gy;y<H;y+=40)ctx.fillRect(0,y,W,1);
+  // Back wall shelves (far — faded, small)
+  drawStoreShelf(0.04,0.35,'#c8b8a0','#b0a088',300,550);
+  // Mid shelves
+  drawStoreShelf(0.1,0.45,'#b8a890','#a09478',200,400);
+  // Empik signage in background
+  drawEmpikSigns();
+  // Front shelves (closer, more detail)
+  drawStoreShelf(0.18,0.5,'#a89880','#907860',130,280);
+  // Floor
+  const floorY=H*0.85;
+  ctx.fillStyle='#c0b098';ctx.fillRect(0,floorY,W,H-floorY);
+  ctx.fillStyle='#d0c0a8';ctx.fillRect(0,floorY,W,3);
+  // Floor tiles
+  const fox=(-cam.x*0.2)%60;
+  ctx.strokeStyle='rgba(0,0,0,0.04)';ctx.lineWidth=1;
+  for(let fx=fox;fx<W;fx+=60){ctx.beginPath();ctx.moveTo(fx,floorY);ctx.lineTo(fx,H);ctx.stroke();}
   // Falling pages
   drawFallingPages();
 }
-function drawClouds(par,baseY,col,alpha,size){
-  const ox=-cam.x*par;
-  ctx.fillStyle=col;ctx.globalAlpha=alpha;
-  for(let i=0;i<12;i++){
-    const cx2=i*350+ox%350+(prand(i*31)*200-100);
-    const cy2=baseY+prand(i*17)*60-30;
-    if(cx2<-size*2||cx2>W+size)continue;
-    const sw=size*(0.6+prand(i*7)*0.8);
-    const sh=sw*0.4;
-    ctx.beginPath();ctx.ellipse(cx2,cy2,sw*0.5,sh*0.5,0,0,6.28);ctx.fill();
-    ctx.beginPath();ctx.ellipse(cx2-sw*0.25,cy2+sh*0.15,sw*0.35,sh*0.4,0,0,6.28);ctx.fill();
-    ctx.beginPath();ctx.ellipse(cx2+sw*0.3,cy2+sh*0.1,sw*0.3,sh*0.35,0,0,6.28);ctx.fill();
+function drawStoreShelf(par,den,shelfCol,bookAreaCol,mh,xh){
+  const seed=par*1000,ox=-cam.x*par,bw=90,cnt=Math.ceil(W/bw)+3,si=Math.floor(-ox/bw);
+  const bookCols=['#e63946','#2980b9','#27ae60','#8e44ad','#e67e22','#d4a017','#1abc9c','#f39c12'];
+  const alpha=0.3+par*2; // closer = more opaque
+  ctx.globalAlpha=Math.min(alpha,0.7);
+  for(let i=si;i<si+cnt;i++){
+    const r=prand(i+seed);if(r>=den)continue;
+    const h=mh+prand(i*7+seed)*(xh-mh),sx=i*bw+ox;
+    // Shelf unit frame
+    ctx.fillStyle=shelfCol;ctx.fillRect(sx,H-h,bw-8,h);
+    // Shelf planks + books per row
+    const rowH=22;
+    for(let ry=H-h+6;ry<H-8;ry+=rowH+5){
+      // Plank
+      ctx.fillStyle=shelfCol;ctx.fillRect(sx,ry+rowH,bw-8,4);
+      // Books in this row
+      let bx2=sx+3;
+      while(bx2<sx+bw-14){
+        const bwid=3+prand(bx2*13+ry*7+seed)*5;
+        const ci=Math.floor(prand(bx2*7+ry*3+seed)*bookCols.length);
+        ctx.fillStyle=bookCols[ci];
+        ctx.fillRect(bx2,ry+1,bwid,rowH-1);
+        bx2+=bwid+1;
+      }
+    }
+    // Top edge
+    ctx.fillStyle='rgba(255,255,255,0.15)';ctx.fillRect(sx,H-h,bw-8,3);
   }
   ctx.globalAlpha=1;
 }
-function drawHills(par,baseY,col,colLight,amplitude){
-  const ox=-cam.x*par;
-  ctx.fillStyle=col;ctx.beginPath();ctx.moveTo(0,H);
-  for(let x=0;x<=W+20;x+=20){
-    const wx=(x-ox)*0.005;
-    const y=baseY+Math.sin(wx)*amplitude*0.4+Math.sin(wx*2.3+1)*amplitude*0.25+Math.sin(wx*0.7+3)*amplitude*0.35;
-    ctx.lineTo(x,y);
+function drawEmpikSigns(){
+  const ox=-cam.x*0.08;
+  ctx.save();ctx.font='bold 28px monospace';
+  for(let i=0;i<6;i++){
+    const sx=400+i*700+ox;if(sx<-100||sx>W+100)continue;
+    const sy=H*0.15+prand(i*71)*H*0.15;
+    ctx.globalAlpha=0.12;
+    // Red empik banner
+    ctx.fillStyle='#e63946';
+    const bw2=120,bh2=35;
+    ctx.fillRect(sx-bw2/2,sy-bh2/2,bw2,bh2);
+    ctx.fillStyle='#ffffff';ctx.textAlign='center';
+    ctx.fillText('empik',sx,sy+10);ctx.textAlign='left';
   }
-  ctx.lineTo(W,H);ctx.closePath();ctx.fill();
-  // Lighter top strip
-  ctx.fillStyle=colLight;ctx.beginPath();ctx.moveTo(0,H);
-  for(let x=0;x<=W+20;x+=20){
-    const wx=(x-ox)*0.005;
-    const y=baseY+Math.sin(wx)*amplitude*0.4+Math.sin(wx*2.3+1)*amplitude*0.25+Math.sin(wx*0.7+3)*amplitude*0.35;
-    ctx.lineTo(x,y);
-  }
-  ctx.lineTo(W,H);ctx.closePath();
-  ctx.save();ctx.clip();ctx.fillRect(0,0,W,baseY+5);ctx.restore();
+  ctx.restore();
 }
 function drawFallingPages(){
   for(const p of G.pages){
     p.y+=p.speed;p.x+=Math.sin(p.y*0.015)*0.5;p.rot+=p.rs;
     if(p.y>H+20){p.y=-20;p.x=Math.random()*W*2;}
     const sx=p.x-cam.x*0.15;if(sx<-15||sx>W+15)continue;
-    ctx.save();ctx.translate(sx,p.y);ctx.rotate(p.rot);ctx.globalAlpha=0.35;
+    ctx.save();ctx.translate(sx,p.y);ctx.rotate(p.rot);ctx.globalAlpha=0.25;
     ctx.fillStyle=CFG.C.page;ctx.fillRect(-4,-5,8,10);
     ctx.strokeStyle=CFG.C.pageDark;ctx.lineWidth=0.5;ctx.strokeRect(-4,-5,8,10);
     ctx.restore();
