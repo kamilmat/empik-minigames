@@ -561,33 +561,36 @@ function updateGame(){
 function drawHUD(){
   ctx.save();
   // Left panel
-  fRect(ctx,10,10,180,96,'rgba(255,255,255,0.88)');
-  ctx.strokeStyle=CFG.C.shelf;ctx.lineWidth=2;ctx.strokeRect(10,10,180,96);
-  // Goal label above bar
+  fRect(ctx,10,10,180,110,'rgba(255,255,255,0.88)');
+  ctx.strokeStyle=CFG.C.shelf;ctx.lineWidth=2;ctx.strokeRect(10,10,180,110);
+  // Level name
+  ctx.font='bold 10px monospace';ctx.fillStyle=CFG.C.empikRed;
+  ctx.fillText(`${G.level+1}. ${levelNames[G.level]}`,18,24);
+  // Goal label
   ctx.font='bold 12px monospace';ctx.fillStyle=CFG.C.text;
-  ctx.fillText(`CEL: ${G.delivered} / ${G.goal} pkt`,18,30);
+  ctx.fillText(`CEL: ${G.delivered} / ${G.goal} pkt`,18,40);
   // Progress bar
   const pct=Math.min(G.delivered/G.goal,1);
-  ctx.fillStyle='rgba(0,0,0,0.1)';ctx.fillRect(18,34,154,8);
-  ctx.fillStyle=pct>=1?CFG.C.teal:CFG.C.empikRed;ctx.fillRect(18,34,154*pct,8);
-  ctx.strokeStyle=CFG.C.outline;ctx.lineWidth=1;ctx.strokeRect(18,34,154,8);
+  ctx.fillStyle='rgba(0,0,0,0.1)';ctx.fillRect(18,44,154,8);
+  ctx.fillStyle=pct>=1?CFG.C.teal:CFG.C.empikRed;ctx.fillRect(18,44,154*pct,8);
+  ctx.strokeStyle=CFG.C.outline;ctx.lineWidth=1;ctx.strokeRect(18,44,154,8);
   // Score + cart
   ctx.font='bold 13px monospace';ctx.fillStyle=CFG.C.text;
-  ctx.fillText(`WYNIK: ${G.score}`,18,56);
+  ctx.fillText(`WYNIK: ${G.score}`,18,66);
   ctx.font='12px monospace';ctx.fillStyle=CFG.C.empikRed;
-  ctx.fillText(`KOSZYK: ${G.player.items}/${G.player.maxItems}`,18,72);
+  ctx.fillText(`KOSZYK: ${G.player.items}/${G.player.maxItems}`,18,80);
   // Timer + lives
   const secs=Math.ceil(G.timeLeft/60);
   const timeCol=secs<=15?CFG.C.empikRed:CFG.C.text;
   ctx.fillStyle=timeCol;ctx.font='bold 13px monospace';
-  ctx.fillText(`CZAS: ${Math.floor(secs/60)}:${(secs%60).toString().padStart(2,'0')}`,18,88);
+  ctx.fillText(`CZAS: ${Math.floor(secs/60)}:${(secs%60).toString().padStart(2,'0')}`,18,96);
   ctx.fillStyle=CFG.C.empikRed;ctx.font='12px monospace';
-  for(let i=0;i<G.lives;i++)ctx.fillText('❤',110+i*16,88);
+  for(let i=0;i<G.lives;i++)ctx.fillText('❤',110+i*16,96);
   // Boost bar
   const bcd=G.player.boostCD;
-  ctx.fillStyle='rgba(0,0,0,0.06)';ctx.fillRect(18,94,100,5);
-  ctx.fillStyle=bcd>0?'#ccc':CFG.C.gold;ctx.fillRect(18,94,100*(1-bcd/180),5);
-  ctx.font='8px monospace';ctx.fillStyle=CFG.C.text+'66';ctx.fillText('DOPALACZ',120,100);
+  ctx.fillStyle='rgba(0,0,0,0.06)';ctx.fillRect(18,102,100,5);
+  ctx.fillStyle=bcd>0?'#ccc':CFG.C.gold;ctx.fillRect(18,102,100*(1-bcd/180),5);
+  ctx.font='8px monospace';ctx.fillStyle=CFG.C.text+'66';ctx.fillText('DOPALACZ',120,108);
   // Right — minimap
   const mmw=140,mmh=100,mmx=W-mmw-15,mmy=15;
   fRect(ctx,mmx,mmy,mmw,mmh,'rgba(255,255,255,0.85)');
@@ -694,18 +697,23 @@ function drawLevelComplete(){
   ctx.save();ctx.textAlign='center';
   const pw=400,ph=280,px2=W/2-pw/2,py2=H/2-ph/2;
   fRect(ctx,px2,py2,pw,ph,'rgba(255,255,255,0.95)',CFG.C.teal);
+  // Level name
+  ctx.font='bold 14px monospace';ctx.fillStyle=CFG.C.empikRed;
+  ctx.fillText(`${G.level+1}. ${levelNames[G.level]}`,W/2,py2+25);
   ctx.font='bold 32px monospace';ctx.fillStyle=CFG.C.teal;
-  ctx.fillText(G.timeLeft<=0?'CZAS MINĄŁ!':'ZAKUPY ZROBIONE!',W/2,py2+40);
-  ctx.font='18px monospace';ctx.fillStyle=CFG.C.text;
-  const booksGot=G.map.books.filter(b=>b.collected).length;
-  ctx.fillText(`Zebrane: ${booksGot}/${G.map.books.length}`,W/2,py2+80);
+  ctx.fillText('ZAKUPY ZROBIONE!',W/2,py2+55);
+  const timeUsed=G.totalTime-Math.ceil(G.timeLeft/60);
+  ctx.font='16px monospace';ctx.fillStyle=CFG.C.text;
+  ctx.fillText(`Czas: ${timeUsed}s / ${G.totalTime}s`,W/2,py2+80);
+  ctx.fillText(`Pozostałe życia: ${G.lives}/3`,W/2,py2+100);
   ctx.font='bold 22px monospace';ctx.fillStyle=CFG.C.gold;
-  ctx.fillText(`WYNIK: ${G.score}`,W/2,py2+115);
-  // Stars
-  const pct=booksGot/G.map.books.length;
-  const stars=pct>0.8?3:pct>0.5?2:1;
+  ctx.fillText(`WYNIK: ${G.score}`,W/2,py2+130);
+  // Stars based on time remaining + lives (not books collected)
+  const timeLeft=Math.ceil(G.timeLeft/60);
+  const timePct=timeLeft/G.totalTime; // how much time left (1=all, 0=none)
+  const stars=G.lives>=3&&timePct>0.3?3 : G.lives>=2&&timePct>0.1?2 : 1;
   for(let i=0;i<3;i++){
-    const sx3=W/2+(i-1)*50,sy3=py2+155;
+    const sx3=W/2+(i-1)*50,sy3=py2+170;
     ctx.fillStyle=i<stars?CFG.C.gold:'#d0c8b8';ctx.strokeStyle=CFG.C.outline;ctx.lineWidth=2;
     ctx.beginPath();for(let j=0;j<5;j++){const a=j*1.256-1.57;ctx.lineTo(sx3+Math.cos(a)*16,sy3+Math.sin(a)*16);ctx.lineTo(sx3+Math.cos(a+0.628)*7,sy3+Math.sin(a+0.628)*7);}ctx.closePath();ctx.fill();ctx.stroke();
   }
