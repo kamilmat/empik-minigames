@@ -288,33 +288,36 @@ class Guard {
     this.t++;
     const dx=player.x-this.x,dy=player.y-this.y;
     const dist=Math.hypot(dx,dy);
-    // Alert if player is close
     if(dist<180)this.alertT=Math.min(this.alertT+2,120);
     else this.alertT=Math.max(this.alertT-1,0);
     if(this.alertT>30){
-      // Chase player!
       this.angle=Math.atan2(dy,dx);
       this.speed=2+this.alertT*0.005;
     }
-    // Move
-    const px2=this.x,py2=this.y;
-    this.x+=Math.cos(this.angle)*this.speed;
-    this.y+=Math.sin(this.angle)*this.speed;
-    // Collide with shelves
+    const vx=Math.cos(this.angle)*this.speed;
+    const vy=Math.sin(this.angle)*this.speed;
+    const r=9;
+    // Move X
+    this.x+=vx;
     for(const s of shelves){
-      if(this.x-8<s.x+s.w&&this.x+8>s.x&&this.y-8<s.y+s.h&&this.y+8>s.y){
-        this.x=px2;this.y=py2;
-        if(this.alertT<=30){
-          const dirs=[0,Math.PI/2,Math.PI,-Math.PI/2];
-          this.angle=dirs[Math.floor(Math.random()*4)];
-        } else {
-          // Try to go around
-          this.angle+=Math.PI/3;
-        }
+      if(this.x-r<s.x+s.w&&this.x+r>s.x&&this.y-r<s.y+s.h&&this.y+r>s.y){
+        if(vx>0)this.x=s.x-r; else if(vx<0)this.x=s.x+s.w+r;
+        // Pick new direction on patrol, or sidestep when chasing
+        if(this.alertT<=30){this.angle=[0,Math.PI/2,Math.PI,-Math.PI/2][Math.floor(Math.random()*4)];}
+        else{this.angle+=Math.PI/2*(Math.random()>0.5?1:-1);}
         break;
       }
     }
-    // Clamp
+    // Move Y
+    this.y+=vy;
+    for(const s of shelves){
+      if(this.x-r<s.x+s.w&&this.x+r>s.x&&this.y-r<s.y+s.h&&this.y+r>s.y){
+        if(vy>0)this.y=s.y-r; else if(vy<0)this.y=s.y+s.h+r;
+        if(this.alertT<=30){this.angle=[0,Math.PI/2,Math.PI,-Math.PI/2][Math.floor(Math.random()*4)];}
+        else{this.angle+=Math.PI/2*(Math.random()>0.5?1:-1);}
+        break;
+      }
+    }
     this.x=Math.max(25,Math.min(this.x,map.w-25));
     this.y=Math.max(25,Math.min(this.y,map.h-25));
   }
