@@ -307,41 +307,32 @@ class Cart {
       cx.strokeStyle=OL;cx.lineWidth=0.5;cx.strokeRect(ix,-hh+7,4,5);
     }
 
-    // Person pushing cart (behind it)
+    // Person pushing cart (compact, right behind the basket)
+    const py=hh+2; // person Y start (just behind basket)
     const skinCol='#f0c8a0',hairCol=this.isPlayer?'#3a2010':'#2a2a30';
     const shirtCol=this.isPlayer?CFG.C.empikRed:this.color;
+    // Head (top, closest to cart)
+    fRect(cx,-4,py,8,7,skinCol,OL);
+    cx.fillStyle=hairCol;cx.fillRect(-4,py-1,8,3);
+    cx.fillStyle=OL;cx.fillRect(-2,py+3,2,1.5);cx.fillRect(2,py+3,2,1.5);
+    if(this.isPlayer){cx.strokeStyle=CFG.C.empikRed;cx.lineWidth=0.8;cx.strokeRect(-3,py+2,3,2.5);cx.strokeRect(1,py+2,3,2.5);}
     // Body
-    fRect(cx,-5,hh+1,10,10,shirtCol,OL);
-    // Arms reaching to handle
-    cx.strokeStyle=shirtCol;cx.lineWidth=2.5;
-    cx.beginPath();cx.moveTo(-4,hh+3);cx.lineTo(-5,-hh+4);cx.stroke();
-    cx.beginPath();cx.moveTo(4,hh+3);cx.lineTo(5,-hh+4);cx.stroke();
-    cx.strokeStyle=OL;cx.lineWidth=1;
-    cx.beginPath();cx.moveTo(-4,hh+3);cx.lineTo(-5,-hh+4);cx.stroke();
-    cx.beginPath();cx.moveTo(4,hh+3);cx.lineTo(5,-hh+4);cx.stroke();
-    // Hands on handle
-    fCirc(cx,-4,-hh-5,2,skinCol);fCirc(cx,4,-hh-5,2,skinCol);
-    // Head
-    fRect(cx,-4,hh+10,8,8,skinCol,OL);
-    // Hair
-    cx.fillStyle=hairCol;cx.fillRect(-4,hh+9,8,3);
-    // Eyes
-    cx.fillStyle=OL;cx.fillRect(-2,hh+13,2,2);cx.fillRect(2,hh+13,2,2);
-    // Player glasses
-    if(this.isPlayer){
-      cx.strokeStyle=CFG.C.empikRed;cx.lineWidth=1;
-      cx.strokeRect(-3,hh+12,3,3);cx.strokeRect(1,hh+12,3,3);
-    }
-    // Legs (walking animation)
-    const legAnim=Math.abs(this.speed)>0.3?Math.sin(this.t*0.3||0)*3:0;
+    fRect(cx,-5,py+7,10,8,shirtCol,OL);
+    // Arms (short, gripping back edge of cart)
+    cx.fillStyle=shirtCol;cx.strokeStyle=OL;cx.lineWidth=1;
+    cx.fillRect(-7,py+2,3,7);cx.strokeRect(-7,py+2,3,7);
+    cx.fillRect(5,py+2,3,7);cx.strokeRect(5,py+2,3,7);
+    // Hands on cart rim
+    fCirc(cx,-6,py+1,2,skinCol);fCirc(cx,6,py+1,2,skinCol);
+    // Legs (walking)
+    const legAnim=Math.abs(this.speed)>0.3?Math.sin(this.t*0.3)*2:0;
     cx.fillStyle='#3060b8';
-    cx.fillRect(-4,hh+18+legAnim,4,6);cx.fillRect(1,hh+18-legAnim,4,6);
-    cx.strokeStyle=OL;cx.lineWidth=1;
-    cx.strokeRect(-4,hh+18+legAnim,4,6);cx.strokeRect(1,hh+18-legAnim,4,6);
-    // Shoes
+    cx.fillRect(-4,py+15+legAnim,4,5);cx.fillRect(1,py+15-legAnim,4,5);
+    cx.strokeStyle=OL;cx.lineWidth=0.8;
+    cx.strokeRect(-4,py+15+legAnim,4,5);cx.strokeRect(1,py+15-legAnim,4,5);
     cx.fillStyle='#4a3020';
-    cx.fillRect(-5,hh+23+Math.max(legAnim,0),5,3);
-    cx.fillRect(1,hh+23+Math.max(-legAnim,0),5,3);
+    cx.fillRect(-4,py+19+Math.max(legAnim,0),4,2);
+    cx.fillRect(1,py+19+Math.max(-legAnim,0),4,2);
 
     // Caught flash
     if(this.catchCD>0&&this.catchCD%8<4){
