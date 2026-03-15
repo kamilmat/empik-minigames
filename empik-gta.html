@@ -151,23 +151,36 @@ function generateMap(level){
   // Add layout shelves
   for(const s of L.shelves)shelves.push({x:s.x,y:s.y,w:s.w,h:s.h});
 
-  // Scatter books near shelves
+  // Check if point collides with any shelf
+  function inShelf(bx,by){
+    for(const s2 of shelves){if(bx>s2.x-8&&bx<s2.x+s2.w+8&&by>s2.y-8&&by<s2.y+s2.h+8)return true;}
+    return false;
+  }
+  // Scatter books near shelves (but not inside them)
   for(const s of L.shelves){
     const nb=L.booksPerShelf+Math.floor(Math.random()*3);
     for(let i=0;i<nb;i++){
-      const side=Math.random()>0.5?1:-1;
-      let bx,by;
-      if(s.w>s.h){bx=s.x+Math.random()*s.w;by=s.y+(side>0?s.h+25:-35)+Math.random()*10;}
-      else{bx=s.x+(side>0?s.w+25:-35)+Math.random()*10;by=s.y+Math.random()*s.h;}
-      if(bx>30&&bx<mw-100&&by>30&&by<mh-30){
-        books.push({x:bx,y:by,w:14,h:14,collected:false,type:Math.random()<L.goldRate?'gold':'book'});
+      for(let attempt=0;attempt<5;attempt++){
+        const side=Math.random()>0.5?1:-1;
+        let bx,by;
+        if(s.w>s.h){bx=s.x+Math.random()*s.w;by=s.y+(side>0?s.h+30:-40)+Math.random()*8;}
+        else{bx=s.x+(side>0?s.w+30:-40)+Math.random()*8;by=s.y+Math.random()*s.h;}
+        if(bx>30&&bx<mw-100&&by>30&&by<mh-30&&!inShelf(bx,by)){
+          books.push({x:bx,y:by,w:14,h:14,collected:false,type:Math.random()<L.goldRate?'gold':'book'});
+          break;
+        }
       }
     }
   }
   // Extra scattered books in open areas
-  for(let i=0;i<Math.floor(mw*mh/20000);i++){
-    const bx=60+Math.random()*(mw-180),by=60+Math.random()*(mh-120);
-    books.push({x:bx,y:by,w:14,h:14,collected:false,type:Math.random()<0.2?'gold':'book'});
+  for(let i=0;i<Math.floor(mw*mh/15000);i++){
+    for(let attempt=0;attempt<5;attempt++){
+      const bx=60+Math.random()*(mw-180),by=60+Math.random()*(mh-120);
+      if(!inShelf(bx,by)){
+        books.push({x:bx,y:by,w:14,h:14,collected:false,type:Math.random()<0.15?'gold':'book'});
+        break;
+      }
+    }
   }
 
   return {shelves, books, cashRegister, w:mw, h:mh};
@@ -695,28 +708,33 @@ function drawLevelSelect(){
   G.menuT+=0.02;
   ctx.fillStyle='#e8ddd0';ctx.fillRect(0,0,W,H);
   ctx.save();ctx.textAlign='center';
-  ctx.font='bold 36px monospace';ctx.fillStyle=CFG.C.empikRed;
-  ctx.fillText('WYBIERZ POZIOM',W/2,H*0.15);
+  ctx.font='bold 28px monospace';ctx.fillStyle=CFG.C.empikRed;
+  ctx.fillText('WYBIERZ POZIOM',W/2,36);
+  // Vertical list — works on any screen size
+  const rowH=42,listW=Math.min(400,W-40),listX=W/2-listW/2,listY=56;
   for(let i=0;i<G.totalLevels;i++){
     const sel=i===G.selectedLevel;
-    const cw=130,cx2=W/2-(G.totalLevels*cw+(G.totalLevels-1)*12)/2+i*(cw+12),cy2=H*0.32;
-    const hover=sel?Math.sin(G.menuT*4)*3:0;
-    fRect(ctx,cx2,cy2+hover,cw,150,sel?'rgba(255,255,255,0.95)':'rgba(255,255,255,0.7)',sel?CFG.C.empikRed:CFG.C.shelf);
-    ctx.font='bold 32px monospace';ctx.fillStyle=sel?CFG.C.gold:CFG.C.text+'44';
-    ctx.fillText(''+(i+1),cx2+cw/2,cy2+hover+40);
-    ctx.font='bold 10px monospace';ctx.fillStyle=sel?CFG.C.empikRed:CFG.C.text+'44';
-    ctx.fillText(levelNames[i],cx2+cw/2,cy2+hover+62);
-    ctx.font='9px monospace';ctx.fillStyle=sel?CFG.C.text:CFG.C.text+'44';
-    ctx.fillText(levelDesc[i],cx2+cw/2,cy2+hover+78);
-    ctx.fillText(levelCfg[i].guards+' ochr. | '+levelCfg[i].time+'s',cx2+cw/2,cy2+hover+95);
-    ctx.fillText('cel: '+levelCfg[i].goal+' pkt',cx2+cw/2,cy2+hover+110);
-    if(sel){ctx.fillStyle=CFG.C.empikRed;ctx.beginPath();ctx.moveTo(cx2+cw/2,cy2+hover-6);ctx.lineTo(cx2+cw/2-8,cy2+hover-16);ctx.lineTo(cx2+cw/2+8,cy2+hover-16);ctx.closePath();ctx.fill();}
+    const ry=listY+i*(rowH+4);
+    if(ry+rowH>H-60)break; // don't overflow
+    fRect(ctx,listX,ry,listW,rowH,sel?'rgba(255,255,255,0.95)':'rgba(255,255,255,0.65)',sel?CFG.C.empikRed:CFG.C.shelf);
+    // Arrow
+    if(sel){ctx.fillStyle=CFG.C.empikRed;ctx.beginPath();ctx.moveTo(listX-10,ry+rowH/2);ctx.lineTo(listX-20,ry+rowH/2-7);ctx.lineTo(listX-20,ry+rowH/2+7);ctx.closePath();ctx.fill();}
+    // Number
+    ctx.font='bold 22px monospace';ctx.fillStyle=sel?CFG.C.gold:CFG.C.text+'55';
+    ctx.textAlign='left';ctx.fillText(''+(i+1)+'.',listX+10,ry+28);
+    // Name
+    ctx.font='bold 13px monospace';ctx.fillStyle=sel?CFG.C.empikRed:CFG.C.text+'66';
+    ctx.fillText(levelNames[i],listX+50,ry+18);
+    // Desc + stats
+    ctx.font='10px monospace';ctx.fillStyle=sel?CFG.C.text:CFG.C.text+'55';
+    ctx.fillText(levelDesc[i]+'  |  '+levelCfg[i].guards+' ochr.  '+levelCfg[i].time+'s  cel:'+levelCfg[i].goal,listX+50,ry+34);
+    ctx.textAlign='center';
   }
-  ctx.font='bold 20px monospace';ctx.fillStyle=CFG.C.gold;
+  ctx.font='bold 16px monospace';ctx.fillStyle=CFG.C.gold;
   ctx.globalAlpha=0.6+Math.sin(G.menuT*4)*0.4;
-  ctx.fillText('[ ENTER BY ZACZĄĆ ]',W/2,H*0.82);ctx.globalAlpha=1;
-  ctx.font='12px monospace';ctx.fillStyle=CFG.C.text+'66';
-  ctx.fillText('ESC by wrócić',W/2,H*0.88);
+  ctx.fillText('[ ENTER BY ZACZĄĆ ]',W/2,H-40);ctx.globalAlpha=1;
+  ctx.font='11px monospace';ctx.fillStyle=CFG.C.text+'66';
+  ctx.fillText('↑↓ wybierz  •  ESC wróć',W/2,H-18);
   ctx.restore();
 }
 
@@ -837,8 +855,8 @@ addEventListener('keydown',e=>{
     }
   }
   if(G.state==='levelselect'){
-    if(e.code==='ArrowRight'||e.code==='KeyD'){G.selectedLevel=Math.min(G.totalLevels-1,G.selectedLevel+1);Audio.select();}
-    if(e.code==='ArrowLeft'||e.code==='KeyA'){G.selectedLevel=Math.max(0,G.selectedLevel-1);Audio.select();}
+    if(e.code==='ArrowDown'||e.code==='KeyS'||e.code==='ArrowRight'||e.code==='KeyD'){G.selectedLevel=Math.min(G.totalLevels-1,G.selectedLevel+1);Audio.select();}
+    if(e.code==='ArrowUp'||e.code==='KeyW'||e.code==='ArrowLeft'||e.code==='KeyA'){G.selectedLevel=Math.max(0,G.selectedLevel-1);Audio.select();}
   }
 });
 
