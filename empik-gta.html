@@ -77,10 +77,10 @@ function fRect(cx,x,y,w,h,fill,stroke){
 // MAP GENERATION — Empik store layout
 // ============================================================
 function generateMap(){
-  const mw=2400, mh=1800;
+  const mw=1600, mh=1200;
   const shelves=[];
   const books=[];
-  const cashRegister={x:mw-180, y:mh/2-30, w:80, h:60};
+  const cashRegister={x:mw-120, y:mh/2-30, w:80, h:60};
 
   // Outer walls
   shelves.push({x:0,y:0,w:mw,h:20,isWall:true});
@@ -90,17 +90,15 @@ function generateMap(){
 
   // Shelf rows — wide aisles (120px between shelves)
   const aisleConfigs=[
-    {x:120, y:80, count:5, dir:'v', len:180, gap:60},
-    {x:350, y:80, count:5, dir:'v', len:180, gap:60},
-    {x:580, y:80, count:5, dir:'v', len:180, gap:60},
-    {x:810, y:80, count:5, dir:'v', len:180, gap:60},
-    {x:1040, y:80, count:5, dir:'v', len:180, gap:60},
-    {x:1270, y:80, count:4, dir:'v', len:180, gap:60},
-    {x:1500, y:80, count:4, dir:'v', len:180, gap:60},
-    {x:1730, y:100, count:3, dir:'v', len:180, gap:60},
+    {x:100, y:70, count:4, dir:'v', len:150, gap:55},
+    {x:300, y:70, count:4, dir:'v', len:150, gap:55},
+    {x:500, y:70, count:4, dir:'v', len:150, gap:55},
+    {x:700, y:70, count:4, dir:'v', len:150, gap:55},
+    {x:900, y:70, count:3, dir:'v', len:150, gap:55},
+    {x:1100, y:70, count:3, dir:'v', len:150, gap:55},
     // Horizontal display tables
-    {x:200, y:1400, count:3, dir:'h', len:200, gap:100},
-    {x:1000, y:1500, count:2, dir:'h', len:180, gap:100},
+    {x:150, y:950, count:3, dir:'h', len:160, gap:80},
+    {x:800, y:1000, count:2, dir:'h', len:140, gap:80},
   ];
 
   for(const cfg of aisleConfigs){
@@ -183,16 +181,17 @@ class Cart {
     else this.updateAI(shelves,map);
   }
   updatePlayer(shelves,map){
-    // GTA 1 style: steering only works when moving
-    const turnSpeed=CFG.CART_TURN*Math.min(Math.abs(this.speed)/1.5,1);
+    const drifting=keys['Space']||keys['ShiftLeft']||keys['ShiftRight'];
+    // Steering — faster turn when drifting
+    const turnSpeed=CFG.CART_TURN*Math.min(Math.abs(this.speed)/1.5,1)*(drifting?2.5:1);
     if(keys['ArrowLeft']||keys['KeyA'])this.angle-=turnSpeed;
     if(keys['ArrowRight']||keys['KeyD'])this.angle+=turnSpeed;
-    // Up = accelerate forward, Down = reverse
+    // Acceleration
     if(keys['ArrowUp']||keys['KeyW'])this.speed+=CFG.CART_ACCEL;
     else if(keys['ArrowDown']||keys['KeyS'])this.speed-=CFG.CART_ACCEL*0.7;
     else this.speed*=CFG.CART_FRICTION;
-    // Brake/handbrake
-    if(keys['Space']||keys['ShiftLeft']||keys['ShiftRight'])this.speed*=CFG.CART_BRAKE;
+    // Handbrake/drift: slow down but allow sharp turns
+    if(drifting)this.speed*=0.96;
     // Speed cap
     const maxSp=CFG.CART_MAX_SPEED-this.items*0.12;
     this.speed=Math.max(-maxSp*0.5,Math.min(this.speed,maxSp));
@@ -302,8 +301,8 @@ class Cart {
     }
     cx.restore();
     // Tire marks when drifting
-    if(Math.abs(this.speed)>2&&(keys['Space']||keys['ShiftLeft']||keys['ShiftRight'])&&this.isPlayer){
-      G.tireMarks.push({x:this.x,y:this.y,life:120});
+    if(Math.abs(this.speed)>1.5&&(keys['Space']||keys['ShiftLeft']||keys['ShiftRight'])&&this.isPlayer){
+      G.tireMarks.push({x:this.x,y:this.y,life:180});
     }
   }
 }
@@ -319,9 +318,9 @@ const G = {
 };
 const levelNames=['SZYBKIE ZAKUPY','GODZINY SZCZYTU','CZARNY PIĄTEK'];
 const levelCfg=[
-  {ai:3, time:90, books:'normal'},
-  {ai:5, time:75, books:'more'},
-  {ai:8, time:60, books:'chaos'},
+  {ai:6, time:90, books:'normal'},
+  {ai:10, time:75, books:'more'},
+  {ai:15, time:60, books:'chaos'},
 ];
 
 function startLevel(n){
