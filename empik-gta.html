@@ -198,34 +198,17 @@ class Cart {
     this.move(shelves,map);
   }
   updateAI(shelves,map){
+    // Simple patrol: drive straight, turn 90° on collision
+    const prevX=this.x,prevY=this.y;
+    this.speed=1.5+Math.sin(this.aiTimer*0.01)*0.3;
     this.aiTimer++;
-    // Pick target (nearest book or wander)
-    if(!this.aiTarget||this.aiTimer%120===0){
-      let best=null,bd=Infinity;
-      for(const b of G.map.books){
-        if(b.collected)continue;
-        const d=Math.hypot(b.x-this.x,b.y-this.y);
-        if(d<bd){bd=d;best=b;}
-      }
-      if(best&&bd<500)this.aiTarget={x:best.x,y:best.y};
-      else this.aiTarget={x:200+Math.random()*(map.w-400),y:200+Math.random()*(map.h-400)};
-    }
-    // Steer toward target
-    const dx=this.aiTarget.x-this.x,dy=this.aiTarget.y-this.y;
-    const targetAngle=Math.atan2(dy,dx);
-    let diff=targetAngle-this.angle;
-    while(diff>Math.PI)diff-=Math.PI*2;
-    while(diff<-Math.PI)diff+=Math.PI*2;
-    this.angle+=Math.sign(diff)*Math.min(Math.abs(diff),CFG.CART_TURN*1.2);
-    this.speed+=CFG.CART_ACCEL*0.8;
-    const maxSp=CFG.CART_MAX_SPEED*0.7-this.items*0.1;
-    this.speed=Math.max(0,Math.min(this.speed,maxSp));
-    // Stuck detection
-    if(Math.hypot(this.x-this.prevX,this.y-this.prevY)<0.3)this.aiStuck++;
-    else this.aiStuck=0;
-    if(this.aiStuck>30){this.angle+=0.5;this.speed=2;this.aiStuck=0;this.aiTarget=null;}
-    this.prevX=this.x;this.prevY=this.y;
     this.move(shelves,map);
+    // If barely moved = hit something → pick new random cardinal direction
+    if(Math.hypot(this.x-prevX,this.y-prevY)<0.5){
+      const dirs=[0,Math.PI/2,Math.PI,-Math.PI/2];
+      this.angle=dirs[Math.floor(Math.random()*4)];
+      this.speed=2;
+    }
   }
   move(shelves,map){
     const vx=Math.cos(this.angle)*this.speed;
