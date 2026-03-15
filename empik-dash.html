@@ -228,7 +228,7 @@ class Cart {
   move(shelves,map){
     const vx=Math.cos(this.angle)*this.speed;
     const vy=Math.sin(this.angle)*this.speed;
-    const hw=this.w/2+this.items*0.15+2,hh=this.h/2+this.items*0.15+2;
+    const hw=this.w/2+this.items*0.5+2,hh=this.h/2+this.items*0.5+2;
     // Move X first, resolve collisions
     this.x+=vx;
     for(const s of shelves){
@@ -254,7 +254,7 @@ class Cart {
   }
   draw(cx){
     cx.save();cx.translate(this.x,this.y);cx.rotate(this.angle+Math.PI/2);
-    const grow=this.items*0.15;
+    const grow=this.items*0.5;
     const hw=this.w/2+grow,hh=this.h/2+grow;
     const OL=CFG.C.outline;
 
