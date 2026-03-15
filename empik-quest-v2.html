@@ -723,7 +723,7 @@ const G = {
   // Combo system
   combo:0, comboTimer:0, comboPopups:[],
   // Level stats (for summary screen)
-  levelStartTime:0, levelHits:0,
+  levelStartTime:0, levelEndTime:0, levelHits:0,
   // Empik card power-up
   empikCardActive:0, empikCards:[],
   // Tutorial
@@ -1206,7 +1206,7 @@ function updateGame(){
       if(G.combo>=2)G.comboPopups.push({x:cx2,y:cy2-10,text:'x'+comboMult+(mult>1?' x2':'')+'  +'+pts,life:60,color:comboMult>=4?'#f0c040':CFG.C.empikRed});
     }
   }}
-  if(G.exit){G.exit.update();if(ov(p,G.exit)){Audio.lvlComplete();if(G.level<G.totalLevels-1){G.state='levelcomplete';G.stateT=0;emit(p.x+p.w/2,p.y+p.h/2,CFG.C.gold,25,5,35,4,'star');}else{G.state='victory';G.stateT=0;emit(p.x+p.w/2,p.y+p.h/2,CFG.C.gold,40,6,45,5,'star');}}}
+  if(G.exit){G.exit.update();if(ov(p,G.exit)){Audio.lvlComplete();G.levelEndTime=Date.now();if(G.level<G.totalLevels-1){G.state='levelcomplete';G.stateT=0;emit(p.x+p.w/2,p.y+p.h/2,CFG.C.gold,25,5,35,4,'star');}else{G.state='victory';G.stateT=0;emit(p.x+p.w/2,p.y+p.h/2,CFG.C.gold,40,6,45,5,'star');}}}
   updateCam(p,G.lw,G.lh);
   for(let i=particles.length-1;i>=0;i--){particles[i].update();if(particles[i].life<=0)particles.splice(i,1);}
 }
@@ -1299,7 +1299,7 @@ function drawLevelSummary(){
   ctx.fillText('ROZDZIAŁ UKOŃCZONY',W/2,py2+40);
 
   // Stats
-  const elapsed=Math.floor((Date.now()-G.levelStartTime)/1000);
+  const elapsed=Math.floor(((G.levelEndTime||Date.now())-G.levelStartTime)/1000);
   const totalC=G.collectibles?G.collectibles.length:0;
   const gotC=G.collectibles?G.collectibles.filter(c=>c.collected).length:0;
   const pct=totalC>0?Math.floor(gotC/totalC*100):0;
