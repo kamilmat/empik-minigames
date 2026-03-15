@@ -514,15 +514,21 @@ function updateGame(){
     g.update(m.shelves,m,p);
     // Catch player
     if(p.catchCD<=0&&Math.hypot(p.x-g.x,p.y-g.y)<22){
-      // Caught! Drop half books, lose a life
+      // Caught! Drop half books, reset positions
       Audio.crash();
       const drop=Math.ceil(p.items/2);
       for(let d=0;d<drop;d++){
-        m.books.push({x:p.x+(Math.random()-0.5)*60,y:p.y+(Math.random()-0.5)*60,w:14,h:14,collected:false,type:'book'});
+        m.books.push({x:p.x+(Math.random()-0.5)*80,y:p.y+(Math.random()-0.5)*80,w:14,h:14,collected:false,type:'book'});
       }
       p.items-=drop;
-      p.catchCD=180; // 3s invulnerability
-      p.speed*=-2; // bounce away
+      // Reset player to start
+      p.x=80;p.y=m.h/2;p.speed=0;p.angle=0;
+      p.catchCD=120;
+      cam.x=p.x-W/2;cam.y=p.y-H/2;
+      // Reset this guard away from player
+      g.x=200+Math.random()*(m.w-400);
+      g.y=200+Math.random()*(m.h-400);
+      g.alertT=0;
       G.lives--;
       if(G.lives<=0){G.state='gameover';G.stateT=0;return;}
     }
