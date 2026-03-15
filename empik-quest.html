@@ -215,6 +215,7 @@ class Player {
     this.trail=[];this.inv=0;this.af=0;
     this.afterimages=[];
     this.groundPlat=null;
+    this.booksCollected=0; // for pseudo-3D effect
   }
   update(plats){
     this.af++;
@@ -283,35 +284,50 @@ class Player {
     const isDash=this.dashT>0;
     cx.save();
 
-    // === CLEAN CARTOON CHARACTER ===
+    // === CARTOON CHARACTER with pseudo-3D growth ===
     const OL=CFG.C.outline;
+    // 3D level: 0→1 based on books collected (maxes at ~15 books)
+    const d3=Math.min(this.booksCollected/15,1);
+    // Shadow on ground (grows with 3D)
+    if(this.onGround){
+      cx.fillStyle='rgba(0,0,0,'+(0.1+d3*0.15)+')';
+      cx.beginPath();cx.ellipse(px+this.w/2,py+this.h+1,this.w*(0.4+d3*0.15),2+d3*3,0,0,6.28);cx.fill();
+    }
+    // 3D: dark side strip (left side of character, grows wider)
+    const dw=Math.floor(d3*4); // 0-4px dark side
 
     // LEGS
     const legW=6,legCol=isDash?'#c09820':'#3060b8';
+    const legDark=isDash?'#a08018':'#203870';
     if(!this.onGround){
       fRect(cx,px+3,py+this.h-14,legW,13,legCol,OL);
       fRect(cx,px+this.w-9,py+this.h-12,legW,11,legCol,OL);
-      // Shoes
       fRect(cx,px+2,py+this.h-3,legW+2,3,'#4a3020',OL);
       fRect(cx,px+this.w-10,py+this.h-3,legW+2,3,'#4a3020',OL);
     } else if(Math.abs(this.vx)>0.5){
       const l=Math.sin(this.af*0.35)*5;
       fRect(cx,px+4,py+this.h-13+l,legW,13,legCol,OL);
       fRect(cx,px+this.w-10,py+this.h-13-l,legW,13,legCol,OL);
+      if(dw>0){cx.fillStyle=legDark;cx.fillRect(px+4,py+this.h-13+l,dw,13);cx.fillRect(px+this.w-10,py+this.h-13-l,dw,13);}
       fRect(cx,px+3,py+this.h-2+Math.max(l,0),legW+2,3,'#4a3020',OL);
       fRect(cx,px+this.w-11,py+this.h-2+Math.max(-l,0),legW+2,3,'#4a3020',OL);
     } else {
       fRect(cx,px+5,py+this.h-11,legW,11,legCol,OL);
       fRect(cx,px+this.w-11,py+this.h-11,legW,11,legCol,OL);
+      if(dw>0){cx.fillStyle=legDark;cx.fillRect(px+5,py+this.h-11,dw,11);cx.fillRect(px+this.w-11,py+this.h-11,dw,11);}
       fRect(cx,px+4,py+this.h-2,legW+2,3,'#4a3020',OL);
       fRect(cx,px+this.w-12,py+this.h-2,legW+2,3,'#4a3020',OL);
     }
 
-    // TORSO (hoodie)
+    // TORSO
     const torsoCol=isDash?CFG.C.gold:CFG.C.player;
     const torsoDark=isDash?CFG.C.goldDark:CFG.C.playerDark;
     fRect(cx,px+2,py+11,this.w-4,this.h-23,torsoCol,OL);
-    // Hoodie front pocket
+    // 3D: dark side on torso
+    if(dw>0){cx.fillStyle=torsoDark;cx.fillRect(px+2,py+11,dw+1,this.h-23);}
+    // 3D: highlight right side
+    if(d3>0.2){cx.fillStyle='rgba(255,255,255,'+(d3*0.25)+')';cx.fillRect(px+this.w-4-2,py+12,2,this.h-25);}
+    // Pocket
     fRect(cx,px+5,py+this.h-17,this.w-10,5,torsoDark);
     // Empik badge
     fRect(cx,px+this.w/2-5,py+14,10,7,CFG.C.empikRed,OL);
@@ -323,36 +339,46 @@ class Player {
 
     // ARMS
     const armSwing=this.onGround&&Math.abs(this.vx)>0.5?Math.sin(this.af*0.35)*4:0;
-    // Back arm
     cx.globalAlpha=0.6;
     fRect(cx,f>0?px-2:px+this.w-3,py+13-armSwing,5,13,torsoCol,OL);
     cx.globalAlpha=1;
-    // Front arm
     fRect(cx,f>0?px+this.w-3:px-2,py+13+armSwing,5,13,torsoCol,OL);
-    // Hand holding a small book
+    // 3D: arm shading
+    if(dw>0){cx.fillStyle=torsoDark;cx.fillRect(f>0?px+this.w-3:px-2,py+13+armSwing,dw,13);}
+    // Hand holding book
     const hx=f>0?px+this.w-2:px-4;
     fRect(cx,hx,py+24+armSwing,6,5,CFG.C.empikRed,OL);
     cx.fillStyle=CFG.C.page;cx.fillRect(hx+2,py+25+armSwing,3,3);
 
-    // BACKPACK
-    const bpx=f>0?px-4:px+this.w;
-    fRect(cx,bpx,py+13,5,14,'#5a3a1a',OL);
-    fRect(cx,bpx,py+12,5,3,'#7a5230',OL);
+    // BACKPACK (grows slightly with 3D)
+    const bpx=f>0?px-4-Math.floor(d3*2):px+this.w+Math.floor(d3*2)-1;
+    const bpw=5+Math.floor(d3*3);
+    fRect(cx,bpx,py+13,bpw,14,'#5a3a1a',OL);
+    fRect(cx,bpx,py+12,bpw,3,'#7a5230',OL);
+    // Books visible in backpack at higher levels
+    if(d3>0.3){
+      const nb=Math.min(Math.floor(d3*4),3);
+      for(let bi=0;bi<nb;bi++){
+        cx.fillStyle=['#e63946','#2980b9','#27ae60'][bi];
+        cx.fillRect(bpx+1,py+14+bi*4,bpw-2,3);
+      }
+    }
 
     // HEAD
-    // Hair/hood
     cx.fillStyle=isDash?CFG.C.goldDark:'#3a2010';
     cx.beginPath();cx.moveTo(px+2,py+12);cx.lineTo(px+2,py+3);
     cx.quadraticCurveTo(px+this.w/2,py-4,px+this.w-2,py+3);
     cx.lineTo(px+this.w-2,py+12);cx.closePath();cx.fill();
     cx.strokeStyle=OL;cx.lineWidth=2;cx.stroke();
+    // 3D: dark side on head
+    if(dw>0){cx.fillStyle='rgba(0,0,0,'+d3*0.2+')';cx.fillRect(px+2,py+3,dw+1,9);}
     // Face
     cx.fillStyle='#f0c8a0';cx.fillRect(px+5,py+5,this.w-10,7);
-    // Eyes (simple dots)
+    // Eyes
     cx.fillStyle=CFG.C.outline;
     if(f>0){cx.fillRect(px+9,py+7,3,3);cx.fillRect(px+15,py+7,3,3);}
     else{cx.fillRect(px+6,py+7,3,3);cx.fillRect(px+12,py+7,3,3);}
-    // Glasses frames
+    // Glasses
     cx.strokeStyle=CFG.C.empikRed;cx.lineWidth=1.5;
     if(f>0){
       cx.strokeRect(px+8,py+5,5,5);cx.strokeRect(px+14,py+5,5,5);
@@ -365,6 +391,11 @@ class Player {
     if(isDash){
       cx.strokeStyle='#805030';cx.lineWidth=1;cx.beginPath();
       cx.arc(px+this.w/2,py+10,3,0.1,Math.PI-0.1);cx.stroke();
+    }
+    // 3D: golden aura at high levels
+    if(d3>0.7){
+      cx.strokeStyle='rgba(240,192,64,'+(0.15+Math.sin(this.af*0.1)*0.1)+')';
+      cx.lineWidth=2;cx.strokeRect(px-2,py-2,this.w+4,this.h+4);
     }
 
     cx.restore();
@@ -707,15 +738,14 @@ function drawBG(){
 function drawStoreShelf(par,alpha,shelfCol,mh,xh){
   const seed=par*1000,ox=-cam.x*par,bw=100;
   const si=Math.floor(-ox/bw)-2,cnt=Math.ceil(W/bw)+5;
-  const bookCols=['#c0392b','#2471a3','#1e8449','#7d3c98','#d4a017','#e67e22','#1abc9c','#b03a2e'];
+  // Muted book tones — don't compete with gameplay
+  const bookCols=['#a08060','#907050','#b09070','#806848','#98805a','#887058','#a89070','#786040'];
   ctx.globalAlpha=alpha;
   for(let i=si;i<si+cnt;i++){
     const h=mh+prand(i*7+seed)*(xh-mh);
     const sx=i*bw+ox;
     if(sx>W+bw||sx<-bw)continue;
-    // Shelf unit — solid block
     ctx.fillStyle=shelfCol;ctx.fillRect(sx,H-h,bw-10,h);
-    // Shelf planks + book shapes
     const rowH=20;
     for(let ry=H-h+5;ry<H-8;ry+=rowH+4){
       ctx.fillStyle=shelfCol;ctx.fillRect(sx,ry+rowH,bw-10,3);
@@ -732,18 +762,17 @@ function drawStoreShelf(par,alpha,shelfCol,mh,xh){
   ctx.globalAlpha=1;
 }
 function drawEmpikSigns(){
-  const ox=-cam.x*0.08;
-  ctx.save();ctx.font='bold 28px monospace';
-  for(let i=0;i<6;i++){
-    const sx=400+i*700+ox;if(sx<-100||sx>W+100)continue;
-    const sy=H*0.15+prand(i*71)*H*0.15;
+  const ox=-cam.x*0.06;
+  ctx.save();
+  for(let i=0;i<5;i++){
+    const sx=300+i*800+ox;if(sx<-150||sx>W+150)continue;
+    const sy=H*0.08+prand(i*71)*H*0.1;
+    // Subtle wall-mounted sign — white text on slight bg
+    ctx.globalAlpha=0.08;
+    ctx.fillStyle='#e63946';ctx.fillRect(sx-55,sy-12,110,28);
     ctx.globalAlpha=0.12;
-    // Red empik banner
-    ctx.fillStyle='#e63946';
-    const bw2=120,bh2=35;
-    ctx.fillRect(sx-bw2/2,sy-bh2/2,bw2,bh2);
-    ctx.fillStyle='#ffffff';ctx.textAlign='center';
-    ctx.fillText('empik',sx,sy+10);ctx.textAlign='left';
+    ctx.fillStyle='#ffffff';ctx.font='bold 22px monospace';ctx.textAlign='center';
+    ctx.fillText('empik',sx,sy+8);ctx.textAlign='left';
   }
   ctx.restore();
 }
@@ -1065,7 +1094,7 @@ function updateGame(){
     if(p.dashT>0&&ov(p,b.rect())){G.bullets.splice(i,1);emit(b.x,b.y,CFG.C.gold,3,2,8,2);continue;}
     if(b.alive&&ov(p,b.rect())){playerHit();emit(b.x,b.y,b.color,6,3,12,2);G.bullets.splice(i,1);continue;}
   }
-  for(const c of G.collectibles){c.update();if(!c.collected&&ov(p,c)){c.collected=true;Audio.collect();if(c.type==='health'&&G.lives<CFG.MAX_LIVES){G.lives++;emit(c.x+c.w/2,c.y+c.h/2,CFG.C.teal,10,3,20,3,'star');}else{G.score+=10;emit(c.x+c.w/2,c.y+c.h/2,CFG.C.gold,8,3,18,3,'page');}}}
+  for(const c of G.collectibles){c.update();if(!c.collected&&ov(p,c)){c.collected=true;Audio.collect();if(c.type==='health'&&G.lives<CFG.MAX_LIVES){G.lives++;emit(c.x+c.w/2,c.y+c.h/2,CFG.C.teal,10,3,20,3,'star');}else{G.score+=10;p.booksCollected++;emit(c.x+c.w/2,c.y+c.h/2,CFG.C.gold,8,3,18,3,'page');}}}
   if(G.exit){G.exit.update();if(ov(p,G.exit)){Audio.lvlComplete();if(G.level<G.totalLevels-1){G.state='levelcomplete';G.stateT=0;emit(p.x+p.w/2,p.y+p.h/2,CFG.C.gold,25,5,35,4,'star');}else{G.state='victory';G.stateT=0;emit(p.x+p.w/2,p.y+p.h/2,CFG.C.gold,40,6,45,5,'star');}}}
   updateCam(p,G.lw,G.lh);
   for(let i=particles.length-1;i>=0;i--){particles[i].update();if(particles[i].life<=0)particles.splice(i,1);}
