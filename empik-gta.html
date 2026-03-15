@@ -255,7 +255,7 @@ class Cart {
     this.y=Math.max(hh+22,Math.min(this.y,map.h-hh-22));
   }
   draw(cx){
-    cx.save();cx.translate(this.x,this.y);cx.rotate(this.angle);
+    cx.save();cx.translate(this.x,this.y);cx.rotate(this.angle+Math.PI/2);
     const hw=this.w/2+this.items*0.5,hh=this.h/2+this.items*0.5;
     const OL=CFG.C.outline;
     // Shadow
@@ -279,10 +279,36 @@ class Cart {
       cx.fillStyle=itemCols[i%itemCols.length];
       cx.fillRect(ix,iy,5,4);
     }
-    // Player indicator
+    // Person sitting on cart
+    const skinCol='#f0c8a0', hairCol=this.isPlayer?'#3a2010':'#2a2a30';
+    const shirtCol=this.isPlayer?CFG.C.empikRed:this.color;
+    // Legs (straddling cart sides)
+    cx.fillStyle='#3060b8';
+    cx.fillRect(-hw-3,2,5,8);cx.fillRect(hw-2,2,5,8);
+    cx.strokeStyle=OL;cx.lineWidth=1;cx.strokeRect(-hw-3,2,5,8);cx.strokeRect(hw-2,2,5,8);
+    // Shoes
+    cx.fillStyle='#4a3020';
+    cx.fillRect(-hw-4,9,6,3);cx.fillRect(hw-2,9,6,3);
+    // Body/torso
+    fRect(cx,-5,-4,10,12,shirtCol,OL);
+    // Arms reaching to handle
+    cx.fillStyle=shirtCol;cx.strokeStyle=OL;cx.lineWidth=1;
+    cx.fillRect(-6,-6,3,10);cx.strokeRect(-6,-6,3,10);
+    cx.fillRect(3,-6,3,10);cx.strokeRect(3,-6,3,10);
+    // Hands on handle bar
+    cx.fillStyle=skinCol;
+    cx.fillRect(-4,-hh-3,3,3);cx.fillRect(1,-hh-3,3,3);
+    // Head
+    fRect(cx,-4,-12,8,9,skinCol,OL);
+    // Hair
+    cx.fillStyle=hairCol;cx.fillRect(-4,-13,8,4);
+    cx.strokeStyle=OL;cx.lineWidth=1;cx.strokeRect(-4,-13,8,4);
+    // Eyes (looking forward)
+    cx.fillStyle=OL;cx.fillRect(-2,-9,2,2);cx.fillRect(2,-9,2,2);
+    // Player: glasses
     if(this.isPlayer){
-      cx.fillStyle=CFG.C.white;cx.beginPath();cx.moveTo(0,-hh-10);cx.lineTo(-4,-hh-16);cx.lineTo(4,-hh-16);cx.closePath();cx.fill();
-      cx.strokeStyle=OL;cx.lineWidth=1;cx.stroke();
+      cx.strokeStyle=CFG.C.empikRed;cx.lineWidth=1;
+      cx.strokeRect(-3,-10,3,3);cx.strokeRect(1,-10,3,3);
     }
     // Steal cooldown flash
     if(this.stealCooldown>0&&this.stealCooldown%6<3){
@@ -315,7 +341,9 @@ const levelCfg=[
 function startLevel(n){
   G.level=n;G.stateT=0;
   G.map=generateMap();
-  G.player=new Cart(100,G.map.h/2,0,true);
+  G.player=new Cart(80,G.map.h/2,0,true);
+  // Snap camera to player immediately
+  cam.x=G.player.x-W/2;cam.y=G.player.y-H/2;
   G.aiCarts=[];G.tireMarks=[];G.score=0;
   const cfg=levelCfg[n]||levelCfg[0];
   G.timeLeft=cfg.time*60; // in frames
@@ -731,8 +759,8 @@ function loop(now){
   switch(G.state){
     case'menu':drawMenu();break;
     case'levelselect':drawLevelSelect();break;
-    case'playing':updateGame();drawMap();for(const ai of G.aiCarts)ai.draw(ctx);G.player.draw(ctx);drawHUD();break;
-    case'paused':drawMap();for(const ai of G.aiCarts)ai.draw(ctx);G.player.draw(ctx);drawHUD();drawPause();break;
+    case'playing':updateGame();drawMap();ctx.save();ctx.translate(-cam.x,-cam.y);for(const ai of G.aiCarts)ai.draw(ctx);G.player.draw(ctx);ctx.restore();drawHUD();break;
+    case'paused':drawMap();ctx.save();ctx.translate(-cam.x,-cam.y);for(const ai of G.aiCarts)ai.draw(ctx);G.player.draw(ctx);ctx.restore();drawHUD();drawPause();break;
     case'levelcomplete':drawLevelComplete();break;
   }
 }
