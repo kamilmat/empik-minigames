@@ -552,6 +552,30 @@ class Collectible {
       cx.strokeStyle=CFG.C.outline;cx.lineWidth=1.5;cx.beginPath();cx.ellipse(-2,4,4,3,0.3,0,6.28);cx.stroke();
       fRect(cx,1,-8,2.5,12,CFG.C.teal,CFG.C.outline);
       cx.fillStyle=CFG.C.tealDark;cx.fillRect(3,-8,4,3);cx.fillRect(3,-4,4,2.5);
+    } else if(this.type==='gold'){
+      // Rare golden book — bigger, sparkles
+      const rot=Math.sin(this.t*0.7)*0.1;cx.rotate(rot);
+      fCirc(cx,0,0,14,'rgba(240,192,64,0.15)');
+      fRect(cx,-9,-11,18,22,'#f0c040',CFG.C.outline);
+      cx.fillStyle='#c09820';cx.fillRect(-9,-11,5,22);
+      cx.strokeStyle=CFG.C.outline;cx.lineWidth=1;cx.strokeRect(-9,-11,5,22);
+      cx.fillStyle='#fff8e0';cx.fillRect(-3,-9,10,2);cx.fillRect(-3,-5,10,2);cx.fillRect(-3,-1,10,2);
+      // Sparkle
+      const sp=Math.sin(this.t*3)*0.5+0.5;
+      cx.fillStyle='rgba(255,255,200,'+sp*0.8+')';
+      cx.fillRect(-12,-2,3,3);cx.fillRect(10,5,3,3);cx.fillRect(5,-13,2,2);
+    } else if(this.type==='card'){
+      // Karta Mój Empik — credit card shape
+      fCirc(cx,0,0,14,'rgba(230,57,70,0.15)');
+      fRect(cx,-10,-7,20,14,CFG.C.empikRed,CFG.C.outline);
+      cx.fillStyle=CFG.C.white;cx.font='bold 5px monospace';cx.textAlign='center';
+      cx.fillText('MÓJ',0,-1);cx.fillText('EMPIK',0,5);cx.textAlign='left';
+      // Chip
+      cx.fillStyle='#f0c040';cx.fillRect(-7,-4,4,3);
+      // Sparkle
+      const sp2=Math.sin(this.t*4)*0.5+0.5;
+      cx.fillStyle='rgba(255,200,200,'+sp2*0.7+')';
+      cx.fillRect(-13,0,2,2);cx.fillRect(12,-5,2,2);
     } else {
       // Book — gold with red cover
       const rot=Math.sin(this.t*0.5)*0.08;
@@ -632,6 +656,7 @@ function buildLevel(n){
     plats.push(new Platform(0,0,20,lh));plats.push(new Platform(lw-20,0,20,lh));
     [[350,600],[550,480],[750,360],[950,620],[1150,520],[1600,400],[1800,310],[2050,410],[2550,500],[2850,460],[3100,360],[3300,310]].forEach(c=>collectibles.push(new Collectible(c[0],c[1],'data')));
     collectibles.push(new Collectible(1330,410,'health'));collectibles.push(new Collectible(2250,510,'health'));
+    collectibles.push(new Collectible(1800,310,'gold'));collectibles.push(new Collectible(3100,360,'card'));
     enemies.push(new Enemy(850,760,150,1.3));enemies.push(new Enemy(1500,760,200,1.5));enemies.push(new Enemy(2300,760,200,1.6));enemies.push(new Enemy(2700,460,100,1.2,CFG.C.gold));enemies.push(new Enemy(3100,760,150,1.4));enemies.push(new Enemy(3300,320,80,1,CFG.C.gold));
     turrets.push(new Turret(620,770,'up',120));turrets.push(new Turret(1900,770,'up',100));turrets.push(new Turret(2800,470,'left',110));
     ps={x:80,y:700};exit=new ExitPortal(3350,294);
@@ -643,6 +668,7 @@ function buildLevel(n){
     plats.push(new Platform(0,0,20,lh));plats.push(new Platform(lw-20,0,20,lh));
     [[300,700],[500,580],[700,460],[900,580],[1100,660],[1350,510],[1550,380],[1800,510],[2100,350],[2300,260],[2550,460],[2800,360],[3050,310],[3250,460],[3450,560],[3650,460],[3850,360],[4050,310]].forEach(c=>collectibles.push(new Collectible(c[0],c[1],'data')));
     collectibles.push(new Collectible(1750,510,'health'));collectibles.push(new Collectible(3000,310,'health'));
+    collectibles.push(new Collectible(2300,260,'gold'));collectibles.push(new Collectible(3800,400,'card'));
     enemies.push(new Enemy(750,860,120,1.5));enemies.push(new Enemy(1050,860,100,1.8));enemies.push(new Enemy(1300,860,150,1.8));enemies.push(new Enemy(2000,860,100,1.5));enemies.push(new Enemy(2600,860,200,1.3));enemies.push(new Enemy(2800,360,80,1.2,CFG.C.gold));enemies.push(new Enemy(3200,460,80,1.4,CFG.C.gold));enemies.push(new Enemy(3400,860,150,2));enemies.push(new Enemy(3900,860,120,2.2,CFG.C.gold));
     turrets.push(new Turret(550,870,'up',100));turrets.push(new Turret(1150,870,'up',90));turrets.push(new Turret(1600,390,'right',80));turrets.push(new Turret(2500,870,'up',85));turrets.push(new Turret(3100,320,'down',95));turrets.push(new Turret(3700,870,'up',75));
     ps={x:80,y:800};exit=new ExitPortal(4060,294);
@@ -654,6 +680,7 @@ function buildLevel(n){
     plats.push(new Platform(0,0,20,lh));plats.push(new Platform(lw-20,0,20,lh));plats.push(new Platform(0,0,lw,20));
     [[250,1710],[450,1560],[250,1300],[250,1100],[500,1060],[750,1160],[1050,1060],[1300,960],[1550,600],[1550,700],[1150,760],[850,660],[550,560],[250,460],[450,340],[750,260],[1050,180],[1350,140],[1650,210],[1950,310],[2150,210],[2400,140],[2650,360],[2450,560],[2650,760],[2450,960],[2650,1160],[2450,1360],[2650,1560],[2550,1760]].forEach(c=>collectibles.push(new Collectible(c[0],c[1],'data')));
     collectibles.push(new Collectible(1800,460,'health'));collectibles.push(new Collectible(800,660,'health'));collectibles.push(new Collectible(2600,1560,'health'));
+    collectibles.push(new Collectible(450,340,'gold'));collectibles.push(new Collectible(2350,180,'gold'));collectibles.push(new Collectible(1600,250,'card'));
     enemies.push(new Enemy(250,1860,200,1.5));enemies.push(new Enemy(500,1060,80,1.2,CFG.C.gold));enemies.push(new Enemy(800,1160,100,1.2,CFG.C.gold));enemies.push(new Enemy(500,560,80,1.5,CFG.C.gold));enemies.push(new Enemy(1600,210,100,1.8));enemies.push(new Enemy(2100,210,80,1.5,CFG.C.gold));enemies.push(new Enemy(2400,140,120,1.3,CFG.C.gold));enemies.push(new Enemy(2500,560,100,1.5));enemies.push(new Enemy(2500,960,80,1.3));enemies.push(new Enemy(2500,1160,100,1.2));enemies.push(new Enemy(2500,1860,150,2));
     turrets.push(new Turret(30,1500,'right',100));turrets.push(new Turret(30,1000,'right',85));turrets.push(new Turret(450,1070,'down',110));turrets.push(new Turret(200,470,'down',90));turrets.push(new Turret(700,270,'down',80));turrets.push(new Turret(1900,320,'left',95));turrets.push(new Turret(2600,1170,'left',85));turrets.push(new Turret(2400,1570,'right',90));
     ps={x:80,y:1800};exit=new ExitPortal(2700,1844);
@@ -665,6 +692,7 @@ function buildLevel(n){
     plats.push(new Platform(0,0,20,lh));plats.push(new Platform(lw-20,0,20,lh));
     for(let i=0;i<25;i++)collectibles.push(new Collectible(200+i*190,300+Math.sin(i)*200,'data'));
     collectibles.push(new Collectible(1400,440,'health'));collectibles.push(new Collectible(2900,260,'health'));collectibles.push(new Collectible(4200,260,'health'));
+    collectibles.push(new Collectible(850,400,'gold'));collectibles.push(new Collectible(3500,350,'gold'));collectibles.push(new Collectible(4550,300,'card'));
     enemies.push(new Enemy(300,860,150,1.8));enemies.push(new Enemy(650,480,80,1.3,CFG.C.gold));enemies.push(new Enemy(800,360,100,1.5,CFG.C.gold));enemies.push(new Enemy(1100,860,100,2));enemies.push(new Enemy(1300,860,120,2));enemies.push(new Enemy(1700,660,80,1.5,CFG.C.gold));enemies.push(new Enemy(1800,860,100,1.8));enemies.push(new Enemy(2300,860,120,1.8));enemies.push(new Enemy(2800,860,150,2,CFG.C.gold));enemies.push(new Enemy(3100,560,80,1.5));enemies.push(new Enemy(3400,410,80,1.5));enemies.push(new Enemy(3700,460,80,1.8,CFG.C.gold));enemies.push(new Enemy(3900,860,150,2.2));enemies.push(new Enemy(4400,860,200,2.5,CFG.C.gold));enemies.push(new Enemy(4700,220,80,1.5));
     turrets.push(new Turret(450,870,'up',80));turrets.push(new Turret(900,870,'up',70));turrets.push(new Turret(1200,570,'down',85));turrets.push(new Turret(1600,870,'up',75));turrets.push(new Turret(2150,420,'down',80));turrets.push(new Turret(2550,370,'right',70));turrets.push(new Turret(2900,270,'down',90));turrets.push(new Turret(3300,420,'down',65));turrets.push(new Turret(3500,870,'up',60));turrets.push(new Turret(3900,370,'down',70));turrets.push(new Turret(4400,870,'up',55));turrets.push(new Turret(4750,220,'down',65));
     ps={x:80,y:800};exit=new ExitPortal(4800,194);
@@ -676,6 +704,7 @@ function buildLevel(n){
     plats.push(new Platform(0,0,20,lh));plats.push(new Platform(lw-20,0,20,lh));plats.push(new Platform(0,0,lw,20));
     for(let i=0;i<30;i++)collectibles.push(new Collectible(180+i*175,250+Math.sin(i*0.7)*250,'data'));
     collectibles.push(new Collectible(950,360,'health'));collectibles.push(new Collectible(1750,260,'health'));collectibles.push(new Collectible(3350,160,'health'));collectibles.push(new Collectible(4650,660,'health'));
+    collectibles.push(new Collectible(1200,500,'gold'));collectibles.push(new Collectible(3600,350,'gold'));collectibles.push(new Collectible(4000,180,'gold'));collectibles.push(new Collectible(5000,700,'card'));
     enemies.push(new Enemy(300,1060,150,2));enemies.push(new Enemy(750,360,80,1.5,CFG.C.gold));enemies.push(new Enemy(1100,460,80,1.8));enemies.push(new Enemy(1300,460,100,2,CFG.C.gold));enemies.push(new Enemy(1800,260,80,1.8));enemies.push(new Enemy(2100,460,100,2,CFG.C.gold));enemies.push(new Enemy(2500,660,100,1.5));enemies.push(new Enemy(2800,660,80,2,CFG.C.gold));enemies.push(new Enemy(3150,560,100,2.2));enemies.push(new Enemy(3650,310,80,1.8,CFG.C.gold));enemies.push(new Enemy(4050,140,80,2));enemies.push(new Enemy(4350,360,80,2.2,CFG.C.gold));enemies.push(new Enemy(4700,660,100,2.5));enemies.push(new Enemy(5000,660,80,2.5,CFG.C.gold));enemies.push(new Enemy(5050,1060,200,3));
     turrets.push(new Turret(30,800,'right',80));turrets.push(new Turret(30,500,'right',70));turrets.push(new Turret(600,470,'right',85));turrets.push(new Turret(950,370,'down',75));turrets.push(new Turret(1750,270,'down',80));turrets.push(new Turret(2000,470,'down',70));turrets.push(new Turret(2400,670,'down',75));turrets.push(new Turret(2800,670,'up',65));turrets.push(new Turret(3000,270,'right',60));turrets.push(new Turret(3350,170,'down',70));turrets.push(new Turret(3600,320,'down',60));turrets.push(new Turret(4000,150,'down',55));turrets.push(new Turret(4400,370,'down',65));turrets.push(new Turret(4800,820,'up',50));turrets.push(new Turret(5200,520,'down',55));
     ps={x:80,y:1000};exit=new ExitPortal(5350,344);
@@ -691,6 +720,14 @@ const G = {
   player:null, platforms:[], enemies:[], collectibles:[], turrets:[], bullets:[],
   exit:null, lw:0, lh:0, menuT:0, stateT:0,
   selectedLevel:0, pauseSel:0,
+  // Combo system
+  combo:0, comboTimer:0, comboPopups:[],
+  // Level stats (for summary screen)
+  levelStartTime:0, levelEndTime:0, levelHits:0,
+  // Empik card power-up
+  empikCardActive:0, empikCards:[],
+  // Tutorial
+  tutorialShown:{},
   pages:Array.from({length:30},()=>({x:Math.random()*2000,y:Math.random()*2000,speed:0.5+Math.random()*1.5,rot:Math.random()*6.28,rs:(Math.random()-0.5)*0.02})),
 };
 const levelNames=['PIERWSZA STRONA','CZYTELNIA','WIEŻA OPOWIEŚCI','BURZA HAŁASU','OSTATNI ROZDZIAŁ'];
@@ -703,11 +740,13 @@ function startLevel(n){
   G.player=new Player(l.playerStart.x,l.playerStart.y);
   cam.x=l.playerStart.x-W/2;cam.y=l.playerStart.y-H/2;
   particles.length=0;G.state='playing';G.stateT=0;
+  G.combo=0;G.comboTimer=0;G.comboPopups=[];
+  G.levelStartTime=Date.now();G.levelHits=0;G.empikCardActive=0;
 }
 function restartGame(){G.score=0;G.lives=CFG.MAX_LIVES;startLevel(G.level);}
 function playerHit(){
   if(G.player.inv>0||G.player.dashT>0)return;
-  G.lives--;G.player.inv=90;Audio.hit();cam.shake=10;
+  G.lives--;G.levelHits++;G.player.inv=90;Audio.hit();cam.shake=10;
   emit(G.player.x+G.player.w/2,G.player.y+G.player.h/2,CFG.C.enemy,15,5,20,3);
   if(G.lives<=0){G.state='gameover';G.stateT=0;Audio.die();emit(G.player.x+G.player.w/2,G.player.y+G.player.h/2,CFG.C.empikRed,30,6,35,4);}
 }
@@ -851,6 +890,11 @@ function drawHUD(){
   ctx.fillStyle=cd>0?CFG.C.empikRed:CFG.C.teal;
   ctx.fillRect(18,52,100*(1-cd),5);
   ctx.font='8px monospace';ctx.fillStyle=CFG.C.text+'66';ctx.fillText('ZRYW',122,57);
+  // Combo indicator
+  if(G.combo>=2){
+    ctx.font='bold 13px monospace';ctx.fillStyle=G.combo>=4?CFG.C.gold:CFG.C.empikRed;
+    ctx.fillText('COMBO x'+Math.min(G.combo,5),18,80);
+  }
   // Lives (right side)
   fRect(ctx,W-140,10,130,35,'rgba(255,255,255,0.85)');
   ctx.strokeStyle=CFG.C.shelf;ctx.lineWidth=2;ctx.strokeRect(W-140,10,130,35);
@@ -1073,12 +1117,19 @@ function drawVictory(){
   if(Math.random()>0.5)emit(Math.random()*W,Math.random()*H,Math.random()>0.5?CFG.C.gold:CFG.C.page,2,2,40,3,'page');
 }
 function drawLvlTitle(){
-  if(G.stateT<120){const a=G.stateT<30?G.stateT/30:G.stateT>90?(120-G.stateT)/30:1;ctx.save();ctx.globalAlpha=a;ctx.textAlign='center';
-    ctx.font='bold 40px monospace';ctx.fillStyle=CFG.C.empikRed;ctx.strokeStyle=CFG.C.outline;ctx.lineWidth=3;
-    ctx.strokeText(`ROZDZIAŁ ${G.level+1}`,W/2,H*0.38);ctx.fillText(`ROZDZIAŁ ${G.level+1}`,W/2,H*0.38);
-    ctx.font='20px monospace';ctx.fillStyle=CFG.C.gold;ctx.lineWidth=2;
-    ctx.strokeText(levelNames[G.level]||'',W/2,H*0.45);ctx.fillText(levelNames[G.level]||'',W/2,H*0.45);
-    ctx.restore();}
+  if(G.stateT<150){
+    const a=G.stateT<30?G.stateT/30:G.stateT>110?(150-G.stateT)/40:1;
+    ctx.save();ctx.globalAlpha=a;ctx.textAlign='center';
+    // Background panel
+    const pw=360,ph=80;
+    fRect(ctx,W/2-pw/2,H*0.12,pw,ph,'rgba(255,255,255,0.9)',CFG.C.empikRed);
+    // Title
+    ctx.font='bold 48px monospace';ctx.fillStyle=CFG.C.empikRed;
+    ctx.fillText(`ROZDZIAŁ ${G.level+1}`,W/2,H*0.12+40);
+    ctx.font='22px monospace';ctx.fillStyle=CFG.C.text;
+    ctx.fillText(levelNames[G.level]||'',W/2,H*0.12+66);
+    ctx.restore();
+  }
 }
 
 // ============================================================
@@ -1133,8 +1184,36 @@ function updateGame(){
     if(p.dashT>0&&ov(p,b.rect())){G.bullets.splice(i,1);emit(b.x,b.y,CFG.C.gold,3,2,8,2);continue;}
     if(b.alive&&ov(p,b.rect())){playerHit();emit(b.x,b.y,b.color,6,3,12,2);G.bullets.splice(i,1);continue;}
   }
-  for(const c of G.collectibles){c.update();if(!c.collected&&ov(p,c)){c.collected=true;Audio.collect();if(c.type==='health'&&G.lives<CFG.MAX_LIVES){G.lives++;emit(c.x+c.w/2,c.y+c.h/2,CFG.C.teal,10,3,20,3,'star');}else{G.score+=10;p.booksCollected++;emit(c.x+c.w/2,c.y+c.h/2,CFG.C.gold,8,3,18,3,'page');}}}
-  if(G.exit){G.exit.update();if(ov(p,G.exit)){Audio.lvlComplete();if(G.level<G.totalLevels-1){G.state='levelcomplete';G.stateT=0;emit(p.x+p.w/2,p.y+p.h/2,CFG.C.gold,25,5,35,4,'star');}else{G.state='victory';G.stateT=0;emit(p.x+p.w/2,p.y+p.h/2,CFG.C.gold,40,6,45,5,'star');}}}
+  // Combo timer
+  if(G.comboTimer>0){G.comboTimer--;if(G.comboTimer<=0)G.combo=0;}
+  // Empik card timer
+  if(G.empikCardActive>0)G.empikCardActive--;
+  // Combo popups
+  G.comboPopups=G.comboPopups.filter(p2=>{p2.life--;p2.y-=0.8;return p2.life>0;});
+  // Collectibles
+  for(const c of G.collectibles){c.update();if(!c.collected&&ov(p,c)){c.collected=true;Audio.collect();
+    const cx2=c.x+c.w/2,cy2=c.y+c.h/2;
+    if(c.type==='health'&&G.lives<CFG.MAX_LIVES){
+      G.lives++;emit(cx2,cy2,CFG.C.teal,10,3,20,3,'star');
+    } else if(c.type==='card'){
+      // Karta Mój Empik — 10s double points
+      G.empikCardActive=600;G.score+=25;p.booksCollected++;
+      emit(cx2,cy2,CFG.C.empikRed,15,4,25,4,'star');
+      G.comboPopups.push({x:cx2,y:cy2,text:'KARTA EMPIK! x2',life:90,color:CFG.C.empikRed});
+    } else {
+      // Book or gold book
+      const mult=G.empikCardActive>0?2:1;
+      const basePoints=c.type==='gold'?50:10;
+      // Combo
+      G.combo++;G.comboTimer=90; // 1.5s window
+      const comboMult=Math.min(G.combo,5);
+      const pts=basePoints*comboMult*mult;
+      G.score+=pts;p.booksCollected++;
+      emit(cx2,cy2,c.type==='gold'?'#f0c040':CFG.C.gold,c.type==='gold'?15:8,3,18,3,'page');
+      if(G.combo>=2)G.comboPopups.push({x:cx2,y:cy2-10,text:'x'+comboMult+(mult>1?' x2':'')+'  +'+pts,life:60,color:comboMult>=4?'#f0c040':CFG.C.empikRed});
+    }
+  }}
+  if(G.exit){G.exit.update();if(ov(p,G.exit)){Audio.lvlComplete();G.levelEndTime=Date.now();if(G.level<G.totalLevels-1){G.state='levelcomplete';G.stateT=0;emit(p.x+p.w/2,p.y+p.h/2,CFG.C.gold,25,5,35,4,'star');}else{G.state='victory';G.stateT=0;emit(p.x+p.w/2,p.y+p.h/2,CFG.C.gold,40,6,45,5,'star');}}}
   updateCam(p,G.lw,G.lh);
   for(let i=particles.length-1;i>=0;i--){particles[i].update();if(particles[i].life<=0)particles.splice(i,1);}
 }
@@ -1155,7 +1234,143 @@ function drawGame(){
   if(G.state==='playing')G.player.draw(ctx);
   for(const p of particles)p.draw(ctx);
   ctx.restore();
-  drawLighting();drawHUD();drawLvlTitle();postFX();
+  drawLighting();drawComboPopups();drawHUD();drawTutorial();drawLvlTitle();postFX();
+}
+
+// ============================================================
+// COMBO POPUPS
+// ============================================================
+function drawComboPopups(){
+  ctx.save();ctx.textAlign='center';
+  for(const p of G.comboPopups){
+    const a=p.life/60;
+    ctx.globalAlpha=Math.min(a*2,1);
+    ctx.font='bold 16px monospace';ctx.fillStyle=p.color;ctx.strokeStyle=CFG.C.outline;ctx.lineWidth=3;
+    const sx=p.x-cam.x,sy=p.y-cam.y;
+    ctx.strokeText(p.text,sx,sy);ctx.fillText(p.text,sx,sy);
+  }
+  // Empik card active indicator
+  if(G.empikCardActive>0){
+    ctx.globalAlpha=0.7+Math.sin(G.stateT*0.15)*0.3;
+    ctx.font='bold 14px monospace';ctx.fillStyle=CFG.C.empikRed;ctx.strokeStyle=CFG.C.outline;ctx.lineWidth=3;
+    const txt='KARTA EMPIK x2  '+Math.ceil(G.empikCardActive/60)+'s';
+    ctx.strokeText(txt,W/2,H-20);ctx.fillText(txt,W/2,H-20);
+  }
+  ctx.restore();
+}
+
+// ============================================================
+// TUTORIAL (level 1 only)
+// ============================================================
+function drawTutorial(){
+  if(G.level!==0||!G.player)return;
+  const p=G.player,t=G.stateT;
+  ctx.save();ctx.textAlign='center';ctx.font='bold 14px monospace';
+  ctx.fillStyle='rgba(255,255,255,0.9)';ctx.strokeStyle=CFG.C.outline;ctx.lineWidth=3;
+  const px2=p.x+p.w/2-cam.x,py2=p.y-cam.y;
+  // Show tips based on progress
+  if(t>30&&t<200&&!G.tutorialShown.move){
+    ctx.strokeText('← → lub A/D by się ruszać',W/2,H*0.2);ctx.fillText('← → lub A/D by się ruszać',W/2,H*0.2);
+    if(Math.abs(p.vx)>2)G.tutorialShown.move=true;
+  }
+  else if(G.tutorialShown.move&&!G.tutorialShown.jump&&t<400){
+    ctx.strokeText('SPACJA by skoczyć',W/2,H*0.2);ctx.fillText('SPACJA by skoczyć',W/2,H*0.2);
+    if(!p.onGround&&p.vy<-2)G.tutorialShown.jump=true;
+  }
+  else if(G.tutorialShown.jump&&!G.tutorialShown.dash&&t<700){
+    ctx.strokeText('SHIFT = ZRYW (nietykalność!)',W/2,H*0.2);ctx.fillText('SHIFT = ZRYW (nietykalność!)',W/2,H*0.2);
+    if(p.dashT>0)G.tutorialShown.dash=true;
+  }
+  else if(G.tutorialShown.dash&&!G.tutorialShown.collect&&t<1000){
+    ctx.strokeText('Zbieraj książki do koszyka!',W/2,H*0.2);ctx.fillText('Zbieraj książki do koszyka!',W/2,H*0.2);
+    if(p.booksCollected>0)G.tutorialShown.collect=true;
+  }
+  else if(G.tutorialShown.collect&&!G.tutorialShown.kasa&&t<1500){
+    ctx.strokeText('Dotrzyj do KASY by ukończyć rozdział',W/2,H*0.2);ctx.fillText('Dotrzyj do KASY by ukończyć rozdział',W/2,H*0.2);
+    G.tutorialShown.kasa=true;
+  }
+  ctx.restore();
+}
+
+// ============================================================
+// LEVEL SUMMARY (replaces simple levelcomplete)
+// ============================================================
+function drawLevelSummary(){
+  G.stateT++;
+  ctx.save();ctx.textAlign='center';
+  ctx.fillStyle='rgba(0,0,0,0.4)';ctx.fillRect(0,0,W,H);
+  const pw=400,ph=340,px2=W/2-pw/2,py2=H/2-ph/2;
+  fRect(ctx,px2,py2,pw,ph,'rgba(255,255,255,0.95)',CFG.C.teal);
+
+  ctx.font='bold 32px monospace';ctx.fillStyle=CFG.C.teal;
+  ctx.fillText('ROZDZIAŁ UKOŃCZONY',W/2,py2+40);
+
+  // Stats
+  const elapsed=Math.floor(((G.levelEndTime||Date.now())-G.levelStartTime)/1000);
+  const totalC=G.collectibles?G.collectibles.length:0;
+  const gotC=G.collectibles?G.collectibles.filter(c=>c.collected).length:0;
+  const pct=totalC>0?Math.floor(gotC/totalC*100):0;
+
+  ctx.font='16px monospace';ctx.fillStyle=CFG.C.text;
+  ctx.fillText(`CZAS: ${Math.floor(elapsed/60)}:${(elapsed%60).toString().padStart(2,'0')}`,W/2,py2+80);
+  ctx.fillText(`ZEBRANE: ${gotC}/${totalC} (${pct}%)`,W/2,py2+105);
+  ctx.fillText(`OBRAŻENIA: ${G.levelHits}`,W/2,py2+130);
+  ctx.font='bold 20px monospace';ctx.fillStyle=CFG.C.gold;
+  ctx.fillText(`WYNIK: ${G.score}`,W/2,py2+160);
+
+  // Stars (1-3)
+  const stars = pct>=90&&G.levelHits===0?3 : pct>=60&&G.levelHits<=1?2 : 1;
+  const starY=py2+200;
+  for(let i=0;i<3;i++){
+    const sx=W/2+(i-1)*50;
+    const active=i<stars;
+    // Star shape
+    ctx.fillStyle=active?CFG.C.gold:'#d0c8b8';
+    ctx.strokeStyle=CFG.C.outline;ctx.lineWidth=2;
+    ctx.beginPath();
+    for(let j=0;j<5;j++){
+      const a=j*1.256-1.57,r1=18,r2=8;
+      ctx.lineTo(sx+Math.cos(a)*r1,starY+Math.sin(a)*r1);
+      ctx.lineTo(sx+Math.cos(a+0.628)*r2,starY+Math.sin(a+0.628)*r2);
+    }
+    ctx.closePath();ctx.fill();ctx.stroke();
+  }
+  ctx.font='12px monospace';ctx.fillStyle=CFG.C.text+'88';
+  ctx.fillText(stars===3?'PERFEKCYJNIE!':stars===2?'DOBRA ROBOTA!':'UKOŃCZONO',W/2,starY+30);
+
+  // Paragon animation (receipt) — rolls out from top
+  if(G.stateT>30){
+    const rh=Math.min((G.stateT-30)*3,180);
+    const rw=130,rx=W/2+pw/2+15,ry=py2+30;
+    // Paper
+    fRect(ctx,rx,ry,rw,rh,CFG.C.page,CFG.C.outline);
+    // Torn bottom edge
+    if(rh>=180){
+      ctx.fillStyle=CFG.C.page;
+      for(let tx=rx;tx<rx+rw;tx+=6){ctx.fillRect(tx,ry+rh-1,4,2+Math.sin(tx)*1.5);}
+    }
+    ctx.textAlign='left';
+    if(rh>20){ctx.font='bold 14px monospace';ctx.fillStyle=CFG.C.empikRed;ctx.fillText('empik',rx+rw/2-20,ry+18);}
+    if(rh>35){ctx.font='10px monospace';ctx.fillStyle=CFG.C.text+'88';ctx.fillText('PARAGON FISKALNY',rx+10,ry+34);}
+    if(rh>50){ctx.fillStyle=CFG.C.text;ctx.fillRect(rx+8,ry+40,rw-16,1);}
+    if(rh>65){ctx.font='12px monospace';ctx.fillStyle=CFG.C.text;ctx.fillText(`Książki:  ${gotC}`,rx+10,ry+58);}
+    if(rh>80){ctx.fillText(`Nutki:    ${G.collectibles.filter(c=>c.type==='health'&&c.collected).length}`,rx+10,ry+74);}
+    if(rh>95){ctx.fillText(`Złote:    ${G.collectibles.filter(c=>c.type==='gold'&&c.collected).length}`,rx+10,ry+90);}
+    if(rh>110){ctx.fillStyle=CFG.C.text;ctx.fillRect(rx+8,ry+98,rw-16,1);}
+    if(rh>125){ctx.font='bold 13px monospace';ctx.fillStyle=CFG.C.text;ctx.fillText(`SUMA: ${G.score} pkt`,rx+10,ry+116);}
+    if(rh>145){ctx.fillStyle=CFG.C.text;ctx.fillRect(rx+8,ry+124,rw-16,1);}
+    if(rh>160){ctx.font='11px monospace';ctx.fillStyle=CFG.C.text+'88';ctx.fillText('DZIĘKUJEMY ZA',rx+10,ry+140);}
+    if(rh>172){ctx.fillText('ZAKUPY W EMPIK!',rx+10,ry+154);}
+    ctx.textAlign='center';
+  }
+
+  if(G.stateT>80){
+    ctx.font='bold 16px monospace';ctx.fillStyle=CFG.C.gold;
+    ctx.globalAlpha=0.6+Math.sin(G.stateT*0.05)*0.4;
+    ctx.fillText('[ ENTER/SPACJA → DALEJ ]',W/2,py2+ph-25);ctx.globalAlpha=1;
+  }
+  ctx.restore();
+  if(Math.random()>0.8)emit(Math.random()*W,Math.random()*H,CFG.C.gold,1,2,25,3,'page');
 }
 
 // ============================================================
@@ -1167,7 +1382,7 @@ addEventListener('keydown',e=>{
     if(G.state==='menu'){Audio.menu();G.state='levelselect';G.selectedLevel=0;G.stateT=0;particles.length=0;}
     else if(G.state==='levelselect'){Audio.menu();G.level=G.selectedLevel;restartGame();}
     else if(G.state==='gameover'&&G.stateT>60){Audio.menu();restartGame();}
-    else if(G.state==='levelcomplete'&&G.stateT>60){Audio.menu();G.level++;startLevel(G.level);}
+    else if(G.state==='levelcomplete'&&G.stateT>80){Audio.menu();G.level++;startLevel(G.level);}
     else if(G.state==='victory'&&G.stateT>90){Audio.menu();G.state='menu';G.menuT=0;particles.length=0;}
   }
   if(e.code==='Escape'){
@@ -1214,7 +1429,7 @@ function loop(now){
     case'paused':drawGame();drawPause();break;
     case'gameover':updateGame();drawGame();drawGameOver();break;
     case'levelcomplete':
-      drawBG();drawLvlComplete();
+      drawBG();drawLevelSummary();
       for(let i=particles.length-1;i>=0;i--){particles[i].update();particles[i].draw(ctx);if(particles[i].life<=0)particles.splice(i,1);}
       postFX();break;
     case'victory':
