@@ -72,6 +72,10 @@ function fRect(cx,x,y,w,h,fill,stroke){
   cx.fillStyle=fill;cx.fillRect(x,y,w,h);
   if(stroke){cx.strokeStyle=stroke;cx.lineWidth=2;cx.strokeRect(x,y,w,h);}
 }
+function fCirc(cx,x,y,r,fill,stroke){
+  cx.fillStyle=fill;cx.beginPath();cx.arc(x,y,r,0,6.28);cx.fill();
+  if(stroke){cx.strokeStyle=stroke;cx.lineWidth=2;cx.beginPath();cx.arc(x,y,r,0,6.28);cx.stroke();}
+}
 
 // ============================================================
 // MAP GENERATION — Empik store layout
