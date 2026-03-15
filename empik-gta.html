@@ -146,71 +146,36 @@ function generateMap(){
 // CART (player & AI)
 // ============================================================
 class Cart {
-  constructor(x,y,angle,isPlayer){
+  constructor(x,y,angle){
     this.x=x;this.y=y;this.angle=angle||0;
-    this.speed=0;this.turnRate=0;
-    this.w=20;this.h=30; // cart dimensions
-    this.isPlayer=isPlayer||false;
-    this.items=0; // books collected
-    this.maxItems=20;
-    this.alive=true;
-    this.stealCooldown=0;
-    this.color=isPlayer?CFG.C.cart:(Math.random()>0.5?'#4080c0':'#40a060');
-    this.colorDark=isPlayer?CFG.C.cartDark:(this.color==='#4080c0'?'#305090':'#308048');
-    // AI
-    this.aiTarget=null;this.aiTimer=0;this.aiTurnDir=0;this.aiStuck=0;
-    this.prevX=x;this.prevY=y;
-  }
-  getCorners(){
-    const cos=Math.cos(this.angle),sin=Math.sin(this.angle);
-    const hw=this.w/2+this.items*0.5,hh=this.h/2+this.items*0.5;
-    return [
-      {x:this.x+cos*(-hw)-sin*(-hh),y:this.y+sin*(-hw)+cos*(-hh)},
-      {x:this.x+cos*(hw)-sin*(-hh),y:this.y+sin*(hw)+cos*(-hh)},
-      {x:this.x+cos*(hw)-sin*(hh),y:this.y+sin*(hw)+cos*(hh)},
-      {x:this.x+cos*(-hw)-sin*(hh),y:this.y+sin*(-hw)+cos*(hh)},
-    ];
-  }
-  getBBox(){
-    const hw=this.w/2+this.items*0.5+2,hh=this.h/2+this.items*0.5+2;
-    return{x:this.x-hw,y:this.y-hh,w:hw*2,h:hh*2};
+    this.speed=0;
+    this.w=20;this.h=30;
+    this.items=0;this.maxItems=20;
+    this.color=CFG.C.cart;this.colorDark=CFG.C.cartDark;
+    this.boostCD=0;this.boosting=0;this.catchCD=0;
   }
   update(shelves,map){
-    if(this.stealCooldown>0)this.stealCooldown--;
-    if(this.isPlayer)this.updatePlayer(shelves,map);
-    else this.updateAI(shelves,map);
-  }
-  updatePlayer(shelves,map){
-    const drifting=keys['Space']||keys['ShiftLeft']||keys['ShiftRight'];
-    // Steering — faster turn when drifting
-    const turnSpeed=CFG.CART_TURN*Math.min(Math.abs(this.speed)/1.5,1)*(drifting?2.5:1);
+    if(this.boostCD>0)this.boostCD--;
+    if(this.boosting>0)this.boosting--;
+    if(this.catchCD>0)this.catchCD--;
+    const boosted=this.boosting>0;
+    // Steering
+    const turnSpeed=CFG.CART_TURN*Math.min(Math.abs(this.speed)/1.5,1);
     if(keys['ArrowLeft']||keys['KeyA'])this.angle-=turnSpeed;
     if(keys['ArrowRight']||keys['KeyD'])this.angle+=turnSpeed;
     // Acceleration
-    if(keys['ArrowUp']||keys['KeyW'])this.speed+=CFG.CART_ACCEL;
+    if(keys['ArrowUp']||keys['KeyW'])this.speed+=CFG.CART_ACCEL*(boosted?1.8:1);
     else if(keys['ArrowDown']||keys['KeyS'])this.speed-=CFG.CART_ACCEL*0.7;
     else this.speed*=CFG.CART_FRICTION;
-    // Handbrake/drift: slow down but allow sharp turns
-    if(drifting)this.speed*=0.96;
-    // Speed cap
-    const maxSp=CFG.CART_MAX_SPEED-this.items*0.12;
-    this.speed=Math.max(-maxSp*0.5,Math.min(this.speed,maxSp));
-    // Honk
-    if(keys['KeyE'])Audio.honk();
-    this.move(shelves,map);
-  }
-  updateAI(shelves,map){
-    // Simple patrol: drive straight, turn 90° on collision
-    const prevX=this.x,prevY=this.y;
-    this.speed=1.5+Math.sin(this.aiTimer*0.01)*0.3;
-    this.aiTimer++;
-    this.move(shelves,map);
-    // If barely moved = hit something → pick new random cardinal direction
-    if(Math.hypot(this.x-prevX,this.y-prevY)<0.5){
-      const dirs=[0,Math.PI/2,Math.PI,-Math.PI/2];
-      this.angle=dirs[Math.floor(Math.random()*4)];
-      this.speed=2;
+    // Boost (Space/Shift)
+    if((keys['Space']||keys['ShiftLeft']||keys['ShiftRight'])&&this.boostCD<=0&&!boosted){
+      this.boosting=40;this.boostCD=180;this.speed=Math.max(this.speed,CFG.CART_MAX_SPEED*1.6);
+      Audio.honk();
     }
+    // Speed cap
+    const maxSp=boosted?CFG.CART_MAX_SPEED*1.8:CFG.CART_MAX_SPEED-this.items*0.08;
+    this.speed=Math.max(-maxSp*0.4,Math.min(this.speed,maxSp));
+    this.move(shelves,map);
   }
   move(shelves,map){
     const vx=Math.cos(this.angle)*this.speed;
@@ -291,19 +256,98 @@ class Cart {
     // Eyes (looking forward)
     cx.fillStyle=OL;cx.fillRect(-2,-9,2,2);cx.fillRect(2,-9,2,2);
     // Player: glasses
-    if(this.isPlayer){
-      cx.strokeStyle=CFG.C.empikRed;cx.lineWidth=1;
-      cx.strokeRect(-3,-10,3,3);cx.strokeRect(1,-10,3,3);
+    // Glasses
+    cx.strokeStyle=CFG.C.empikRed;cx.lineWidth=1;
+    cx.strokeRect(-3,-10,3,3);cx.strokeRect(1,-10,3,3);
+    // Caught flash
+    if(this.catchCD>0&&this.catchCD%8<4){
+      cx.fillStyle='rgba(255,0,0,0.2)';cx.fillRect(-hw,-hh,hw*2,hh*2);
     }
-    // Steal cooldown flash
-    if(this.stealCooldown>0&&this.stealCooldown%6<3){
-      cx.fillStyle='rgba(255,255,0,0.15)';cx.fillRect(-hw,-hh,hw*2,hh*2);
+    // Boost flame
+    if(this.boosting>0){
+      cx.fillStyle='#f0c040';cx.fillRect(-3,hh,6,4+Math.random()*4);
+      cx.fillStyle='#e63946';cx.fillRect(-2,hh+3,4,3+Math.random()*3);
     }
     cx.restore();
-    // Tire marks when drifting
-    if(Math.abs(this.speed)>1.5&&(keys['Space']||keys['ShiftLeft']||keys['ShiftRight'])&&this.isPlayer){
-      G.tireMarks.push({x:this.x,y:this.y,life:180});
+    // Boost trail
+    if(this.boosting>0){G.tireMarks.push({x:this.x,y:this.y,life:60});}
+  }
+}
+
+// ============================================================
+// GUARD (security — patrols aisles, catches player)
+// ============================================================
+class Guard {
+  constructor(x,y){
+    this.x=x;this.y=y;this.angle=Math.random()>0.5?0:Math.PI/2;
+    this.speed=1.2+Math.random()*0.5;this.t=0;
+    this.alertT=0; // 0=patrol, >0=chasing
+    this.prevX=x;this.prevY=y;
+  }
+  update(shelves,map,player){
+    this.t++;
+    const dx=player.x-this.x,dy=player.y-this.y;
+    const dist=Math.hypot(dx,dy);
+    // Alert if player is close
+    if(dist<180)this.alertT=Math.min(this.alertT+2,120);
+    else this.alertT=Math.max(this.alertT-1,0);
+    if(this.alertT>30){
+      // Chase player!
+      this.angle=Math.atan2(dy,dx);
+      this.speed=2+this.alertT*0.005;
     }
+    // Move
+    const px2=this.x,py2=this.y;
+    this.x+=Math.cos(this.angle)*this.speed;
+    this.y+=Math.sin(this.angle)*this.speed;
+    // Collide with shelves
+    for(const s of shelves){
+      if(this.x-8<s.x+s.w&&this.x+8>s.x&&this.y-8<s.y+s.h&&this.y+8>s.y){
+        this.x=px2;this.y=py2;
+        if(this.alertT<=30){
+          const dirs=[0,Math.PI/2,Math.PI,-Math.PI/2];
+          this.angle=dirs[Math.floor(Math.random()*4)];
+        } else {
+          // Try to go around
+          this.angle+=Math.PI/3;
+        }
+        break;
+      }
+    }
+    // Clamp
+    this.x=Math.max(25,Math.min(this.x,map.w-25));
+    this.y=Math.max(25,Math.min(this.y,map.h-25));
+  }
+  draw(cx){
+    cx.save();cx.translate(this.x,this.y);
+    const OL=CFG.C.outline;
+    const chasing=this.alertT>30;
+    // Shadow
+    cx.fillStyle='rgba(0,0,0,0.12)';cx.beginPath();cx.ellipse(0,2,8,4,0,0,6.28);cx.fill();
+    // Body (uniform)
+    fRect(cx,-6,-8,12,16,chasing?'#1a1a60':'#2a2a70',OL);
+    // Belt
+    cx.fillStyle='#222';cx.fillRect(-6,2,12,3);
+    // Head
+    fRect(cx,-5,-16,10,9,'#f0c8a0',OL);
+    // Hat
+    fRect(cx,-6,-19,12,5,chasing?'#1a1a60':'#2a2a70',OL);
+    cx.fillStyle='#c0c0c0';cx.fillRect(-4,-19,8,2); // badge
+    // Eyes (angry when chasing)
+    cx.fillStyle=OL;
+    if(chasing){cx.fillRect(-3,-14,2,2);cx.fillRect(2,-14,2,2);cx.fillStyle='#ff0000';cx.fillRect(-3,-15,7,1);}
+    else{cx.fillRect(-3,-13,2,2);cx.fillRect(2,-13,2,2);}
+    // Alert indicator
+    if(chasing){
+      cx.fillStyle='#e63946';cx.font='bold 12px monospace';cx.textAlign='center';
+      cx.fillText('!',0,-24);cx.textAlign='left';
+    }
+    // Legs (walking animation)
+    const leg=Math.sin(this.t*0.15)*3;
+    cx.fillStyle='#1a1a40';cx.fillRect(-4,8+leg,4,6);cx.fillRect(1,8-leg,4,6);
+    // Shoes
+    cx.fillStyle='#222';cx.fillRect(-5,13+Math.max(leg,0),5,3);cx.fillRect(1,13+Math.max(-leg,0),5,3);
+    cx.restore();
   }
 }
 
@@ -312,46 +356,43 @@ class Cart {
 // ============================================================
 const G = {
   state:'menu', menuT:0, stateT:0, pauseSel:0,
-  map:null, player:null, aiCarts:[], tireMarks:[],
-  score:0, timeLeft:0, totalTime:90,
-  level:0, totalLevels:3,
+  map:null, player:null, guards:[], tireMarks:[],
+  score:0, delivered:0, goal:150, timeLeft:0, totalTime:90,
+  lives:3, level:0, totalLevels:3,
 };
 const levelNames=['SZYBKIE ZAKUPY','GODZINY SZCZYTU','CZARNY PIĄTEK'];
 const levelCfg=[
-  {ai:6, time:90, books:'normal'},
-  {ai:10, time:75, books:'more'},
-  {ai:15, time:60, books:'chaos'},
+  {guards:3, time:90, books:'normal', goal:150},
+  {guards:5, time:75, books:'more', goal:250},
+  {guards:8, time:60, books:'chaos', goal:400},
 ];
 
 function startLevel(n){
   G.level=n;G.stateT=0;
   G.map=generateMap();
-  G.player=new Cart(80,G.map.h/2,0,true);
-  // Snap camera to player immediately
+  G.player=new Cart(80,G.map.h/2,0);
   cam.x=G.player.x-W/2;cam.y=G.player.y-H/2;
-  G.aiCarts=[];G.tireMarks=[];G.score=0;
+  G.guards=[];G.tireMarks=[];G.score=0;G.delivered=0;G.lives=3;
+  G.goal=(levelCfg[n]||levelCfg[0]).goal;
   const cfg=levelCfg[n]||levelCfg[0];
-  G.timeLeft=cfg.time*60; // in frames
+  G.timeLeft=cfg.time*60;
   G.totalTime=cfg.time;
-  // Extra books for higher levels
   if(cfg.books==='more'){
     for(let i=0;i<20;i++){
-      const bx=100+Math.random()*(G.map.w-300);
-      const by=100+Math.random()*(G.map.h-200);
+      const bx=100+Math.random()*(G.map.w-300),by=100+Math.random()*(G.map.h-200);
       G.map.books.push({x:bx,y:by,w:14,h:14,collected:false,type:Math.random()<0.12?'gold':'book'});
     }
   } else if(cfg.books==='chaos'){
     for(let i=0;i<40;i++){
-      const bx=100+Math.random()*(G.map.w-300);
-      const by=100+Math.random()*(G.map.h-200);
+      const bx=100+Math.random()*(G.map.w-300),by=100+Math.random()*(G.map.h-200);
       G.map.books.push({x:bx,y:by,w:14,h:14,collected:false,type:Math.random()<0.15?'gold':'book'});
     }
   }
-  // AI carts
-  for(let i=0;i<cfg.ai;i++){
-    const ax=300+Math.random()*(G.map.w-600);
-    const ay=300+Math.random()*(G.map.h-600);
-    G.aiCarts.push(new Cart(ax,ay,Math.random()*6.28,false));
+  // Guards
+  for(let i=0;i<cfg.guards;i++){
+    const gx=200+Math.random()*(G.map.w-400);
+    const gy=200+Math.random()*(G.map.h-400);
+    G.guards.push(new Guard(gx,gy));
   }
   G.state='playing';
 }
@@ -465,16 +506,22 @@ function updateGame(){
   if(G.timeLeft>0)G.timeLeft--;
   const p=G.player, m=G.map;
   p.update(m.shelves,m);
-  // AI carts
-  for(const ai of G.aiCarts){
-    if(!ai.alive)continue;
-    ai.update(m.shelves,m);
-    // AI collects books
-    for(const b of m.books){
-      if(b.collected)continue;
-      if(Math.hypot(ai.x-b.x,ai.y-b.y)<20&&ai.items<ai.maxItems){
-        b.collected=true;ai.items++;
+  // Guards patrol + catch player
+  for(const g of G.guards){
+    g.update(m.shelves,m,p);
+    // Catch player
+    if(p.catchCD<=0&&Math.hypot(p.x-g.x,p.y-g.y)<22){
+      // Caught! Drop half books, lose a life
+      Audio.crash();
+      const drop=Math.ceil(p.items/2);
+      for(let d=0;d<drop;d++){
+        m.books.push({x:p.x+(Math.random()-0.5)*60,y:p.y+(Math.random()-0.5)*60,w:14,h:14,collected:false,type:'book'});
       }
+      p.items-=drop;
+      p.catchCD=180; // 3s invulnerability
+      p.speed*=-2; // bounce away
+      G.lives--;
+      if(G.lives<=0){G.state='gameover';G.stateT=0;return;}
     }
   }
   // Player collects books
@@ -486,42 +533,21 @@ function updateGame(){
       Audio.collect();
     }
   }
-  // Cart-to-cart collisions + stealing
-  for(const ai of G.aiCarts){
-    if(!ai.alive)continue;
-    const dist=Math.hypot(p.x-ai.x,p.y-ai.y);
-    const minDist=p.w/2+ai.w/2+p.items+ai.items+5;
-    if(dist<minDist){
-      // Bounce
-      const nx2=(p.x-ai.x)/dist,ny2=(p.y-ai.y)/dist;
-      const push=0.5;
-      p.x+=nx2*push*3;p.y+=ny2*push*3;
-      ai.x-=nx2*push*2;ai.y-=ny2*push*2;
-      p.speed*=0.5;ai.speed*=0.3;
-      Audio.crash();
-      // Steal cart with E key
-      if(keys['KeyF']&&p.stealCooldown<=0){
-        // Swap: player takes AI cart
-        const tempItems=p.items;
-        p.items=ai.items;p.color=ai.color;p.colorDark=ai.colorDark;
-        ai.items=tempItems;ai.color=CFG.C.cart;ai.colorDark=CFG.C.cartDark;
-        p.stealCooldown=120;
-        Audio.steal();
-        G.score+=20;
-      }
-    }
-  }
-  // Check cash register
+  // Check cash register — deliver items
   const cr=m.cashRegister;
-  if(p.items>0&&p.x>cr.x-10&&p.x<cr.x+cr.w+10&&p.y>cr.y-10&&p.y<cr.y+cr.h+10&&Math.abs(p.speed)<1){
-    G.score+=p.items*15;
+  if(p.items>0&&p.x>cr.x-15&&p.x<cr.x+cr.w+15&&p.y>cr.y-15&&p.y<cr.y+cr.h+15&&Math.abs(p.speed)<1.5){
+    const pts=p.items*15;
+    G.score+=pts;G.delivered+=pts;
     p.items=0;
     Audio.checkout();
   }
-  // Time up or all books collected
-  const booksLeft=m.books.filter(b=>!b.collected).length;
-  if(G.timeLeft<=0||booksLeft===0){
+  // Win: delivered enough to cash register
+  if(G.delivered>=G.goal){
     G.state='levelcomplete';G.stateT=0;
+  }
+  // Lose: time ran out
+  if(G.timeLeft<=0){
+    G.state='gameover';G.stateT=0;
   }
   updateCam();
 }
@@ -532,17 +558,33 @@ function updateGame(){
 function drawHUD(){
   ctx.save();
   // Left panel
-  fRect(ctx,10,10,180,70,'rgba(255,255,255,0.88)');
-  ctx.strokeStyle=CFG.C.shelf;ctx.lineWidth=2;ctx.strokeRect(10,10,180,70);
-  ctx.font='bold 15px monospace';ctx.fillStyle=CFG.C.text;
-  ctx.fillText(`WYNIK: ${G.score}`,18,30);
+  fRect(ctx,10,10,180,82+16,'rgba(255,255,255,0.88)');
+  ctx.strokeStyle=CFG.C.shelf;ctx.lineWidth=2;ctx.strokeRect(10,10,180,82+16);
+  // Goal progress bar
+  const pct=Math.min(G.delivered/G.goal,1);
+  ctx.fillStyle='rgba(0,0,0,0.08)';ctx.fillRect(18,18,154,10);
+  ctx.fillStyle=pct>=1?CFG.C.teal:CFG.C.empikRed;ctx.fillRect(18,18,154*pct,10);
+  ctx.strokeStyle=CFG.C.outline;ctx.lineWidth=1;ctx.strokeRect(18,18,154,10);
+  ctx.font='bold 8px monospace';ctx.fillStyle=CFG.C.white;
+  ctx.fillText(`CEL: ${G.delivered}/${G.goal}`,22,26);
+  // Score + cart
+  ctx.font='bold 13px monospace';ctx.fillStyle=CFG.C.text;
+  ctx.fillText(`WYNIK: ${G.score}`,18,44);
   ctx.font='12px monospace';ctx.fillStyle=CFG.C.empikRed;
-  ctx.fillText(`KOSZYK: ${G.player.items}/${G.player.maxItems}`,18,48);
+  ctx.fillText(`KOSZYK: ${G.player.items}/${G.player.maxItems}`,18,58);
   // Timer
   const secs=Math.ceil(G.timeLeft/60);
   const timeCol=secs<=15?CFG.C.empikRed:CFG.C.text;
   ctx.fillStyle=timeCol;ctx.font='bold 13px monospace';
-  ctx.fillText(`CZAS: ${Math.floor(secs/60)}:${(secs%60).toString().padStart(2,'0')}`,18,66);
+  ctx.fillText(`CZAS: ${Math.floor(secs/60)}:${(secs%60).toString().padStart(2,'0')}`,18,74);
+  // Lives
+  ctx.fillStyle=CFG.C.empikRed;ctx.font='12px monospace';
+  for(let i=0;i<G.lives;i++)ctx.fillText('❤',110+i*16,74);
+  // Boost bar
+  const bcd=G.player.boostCD;
+  ctx.fillStyle='rgba(0,0,0,0.06)';ctx.fillRect(18,80,100,5);
+  ctx.fillStyle=bcd>0?'#ccc':CFG.C.gold;ctx.fillRect(18,80,100*(1-bcd/180),5);
+  ctx.font='8px monospace';ctx.fillStyle=CFG.C.text+'66';ctx.fillText('DOPALACZ',120,86);
   // Right — minimap
   const mmw=140,mmh=100,mmx=W-mmw-15,mmy=15;
   fRect(ctx,mmx,mmy,mmw,mmh,'rgba(255,255,255,0.85)');
@@ -557,15 +599,16 @@ function drawHUD(){
   // Cash register
   ctx.fillStyle=CFG.C.gold;
   ctx.fillRect(mmx+G.map.cashRegister.x*sx2,mmy+G.map.cashRegister.y*sy2,4,3);
-  // AI carts
-  for(const ai of G.aiCarts){
-    ctx.fillStyle=ai.color;ctx.fillRect(mmx+ai.x*sx2-1,mmy+ai.y*sy2-1,3,3);
+  // Guards on minimap
+  for(const g of G.guards){
+    ctx.fillStyle=g.alertT>30?'#e63946':'#2a2a70';
+    ctx.fillRect(mmx+g.x*sx2-1,mmy+g.y*sy2-1,3,3);
   }
   // Player
   ctx.fillStyle=CFG.C.empikRed;ctx.fillRect(mmx+G.player.x*sx2-2,mmy+G.player.y*sy2-2,4,4);
   // Controls hint
   ctx.font='9px monospace';ctx.fillStyle=CFG.C.text+'88';
-  ctx.fillText('↑↓←→ jazda  SPACJA hamulec  F kradnij',10,H-10);
+  ctx.fillText('↑↓←→ jazda  SPACJA dopalacz  Unikaj ochroniarzy!',10,H-10);
   ctx.restore();
 }
 
@@ -593,12 +636,13 @@ function drawMenu(){
   ctx.font='13px monospace';ctx.fillStyle=CFG.C.text;
   ctx.fillText('Jeździsz koszykiem po sklepie Empik!',W/2,iy+22);
   ctx.fillText('STRZAŁKI / WASD — jazda i skręcanie',W/2,iy+42);
-  ctx.fillText('SPACJA / SHIFT — hamulec / drift',W/2,iy+58);
-  ctx.fillText('F — kradnij koszyk przy zderzeniu!',W/2,iy+74);
+  ctx.fillText('SPACJA / SHIFT — DOPALACZ (cooldown)',W/2,iy+58);
   ctx.fillStyle=CFG.C.empikRed;
-  ctx.fillText('Zbieraj książki → jedź do KASY → punkty!',W/2,iy+96);
+  ctx.fillText('Zbieraj książki → jedź do KASY → punkty!',W/2,iy+78);
+  ctx.fillStyle='#2a2a70';
+  ctx.fillText('UNIKAJ OCHRONIARZY! 3 złapania = koniec',W/2,iy+98);
   ctx.fillStyle=CFG.C.text+'88';
-  ctx.fillText('Uważaj na inne koszyki — też zbierają!',W/2,iy+116);
+  ctx.fillText('Osiągnij cel punktowy przed końcem czasu!',W/2,iy+118);
   // Start
   ctx.font='bold 22px monospace';ctx.fillStyle=CFG.C.gold;
   ctx.globalAlpha=0.6+Math.sin(G.menuT*4)*0.4;
@@ -626,7 +670,7 @@ function drawLevelSelect(){
     ctx.font='bold 11px monospace';ctx.fillStyle=sel?CFG.C.empikRed:CFG.C.text+'44';
     ctx.fillText(levelNames[i],cx2+75,cy2+hover+80);
     ctx.font='11px monospace';ctx.fillStyle=sel?CFG.C.text:CFG.C.text+'44';
-    ctx.fillText(levelCfg[i].ai+' koszyk'+(levelCfg[i].ai>1?'ów':''),cx2+75,cy2+hover+100);
+    ctx.fillText(levelCfg[i].guards+' ochroniarz'+(levelCfg[i].guards>1?'y':''),cx2+75,cy2+hover+100);
     ctx.fillText(levelCfg[i].time+'s',cx2+75,cy2+hover+116);
     if(sel){ctx.fillStyle=CFG.C.empikRed;ctx.beginPath();ctx.moveTo(cx2+75,cy2+hover-6);ctx.lineTo(cx2+67,cy2+hover-16);ctx.lineTo(cx2+83,cy2+hover-16);ctx.closePath();ctx.fill();}
   }
@@ -675,6 +719,28 @@ function drawLevelComplete(){
 // ============================================================
 // PAUSE
 // ============================================================
+function drawGameOver(){
+  G.stateT++;
+  ctx.fillStyle='#e8ddd0';ctx.fillRect(0,0,W,H);
+  ctx.save();ctx.textAlign='center';
+  const pw=380,ph=220,px2=W/2-pw/2,py2=H/2-ph/2;
+  fRect(ctx,px2,py2,pw,ph,'rgba(255,255,255,0.95)',CFG.C.empikRed);
+  ctx.font='bold 36px monospace';ctx.fillStyle=CFG.C.empikRed;
+  ctx.fillText('CZAS MINĄŁ!',W/2,py2+45);
+  ctx.font='16px monospace';ctx.fillStyle=CFG.C.text;
+  ctx.fillText('Nie zdążyłeś zrobić zakupów...',W/2,py2+80);
+  ctx.font='bold 18px monospace';ctx.fillStyle=CFG.C.gold;
+  ctx.fillText(`Dostarczono: ${G.delivered}/${G.goal} pkt`,W/2,py2+115);
+  ctx.fillText(`WYNIK: ${G.score}`,W/2,py2+140);
+  if(G.stateT>60){
+    ctx.font='bold 16px monospace';ctx.fillStyle=CFG.C.gold;
+    ctx.globalAlpha=0.6+Math.sin(G.stateT*0.05)*0.4;
+    ctx.fillText('[ ENTER — SPRÓBUJ PONOWNIE ]',W/2,py2+ph-30);ctx.globalAlpha=1;
+    ctx.font='12px monospace';ctx.fillStyle=CFG.C.text+'88';
+    ctx.fillText('ESC — menu',W/2,py2+ph-10);
+  }
+  ctx.restore();
+}
 function drawPause(){
   G.menuT+=0.02;
   ctx.fillStyle='rgba(0,0,0,0.5)';ctx.fillRect(0,0,W,H);
@@ -704,6 +770,7 @@ addEventListener('keydown',e=>{
   if(e.code==='Enter'||e.code==='Space'){
     if(G.state==='menu'){Audio.menu();G.state='levelselect';}
     else if(G.state==='levelselect'){Audio.menu();startLevel(G.selectedLevel);}
+    else if(G.state==='gameover'&&G.stateT>60){Audio.menu();startLevel(G.level);}
     else if(G.state==='levelcomplete'&&G.stateT>60){
       Audio.menu();
       if(G.level<G.totalLevels-1){G.level++;startLevel(G.level);}
@@ -714,7 +781,7 @@ addEventListener('keydown',e=>{
     if(G.state==='playing'){Audio.select();G.state='paused';G.pauseSel=0;}
     else if(G.state==='paused'){Audio.select();G.state='playing';}
     else if(G.state==='levelselect'){Audio.select();G.state='menu';}
-    else if(G.state==='levelcomplete'){Audio.select();G.state='menu';}
+    else if(G.state==='gameover'||G.state==='levelcomplete'){Audio.select();G.state='menu';}
   }
   if(G.state==='paused'){
     if(e.code==='ArrowUp'||e.code==='KeyW'){G.pauseSel=(G.pauseSel+2)%3;Audio.select();}
@@ -744,8 +811,9 @@ function loop(now){
   switch(G.state){
     case'menu':drawMenu();break;
     case'levelselect':drawLevelSelect();break;
-    case'playing':updateGame();drawMap();ctx.save();ctx.translate(-cam.x,-cam.y);for(const ai of G.aiCarts)ai.draw(ctx);G.player.draw(ctx);ctx.restore();drawHUD();break;
-    case'paused':drawMap();ctx.save();ctx.translate(-cam.x,-cam.y);for(const ai of G.aiCarts)ai.draw(ctx);G.player.draw(ctx);ctx.restore();drawHUD();drawPause();break;
+    case'playing':updateGame();drawMap();ctx.save();ctx.translate(-cam.x,-cam.y);for(const g of G.guards)g.draw(ctx);G.player.draw(ctx);ctx.restore();drawHUD();break;
+    case'paused':drawMap();ctx.save();ctx.translate(-cam.x,-cam.y);for(const g of G.guards)g.draw(ctx);G.player.draw(ctx);ctx.restore();drawHUD();drawPause();break;
+    case'gameover':drawGameOver();break;
     case'levelcomplete':drawLevelComplete();break;
   }
 }
