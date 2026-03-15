@@ -200,10 +200,10 @@ class Cart {
     this.w=20;this.h=30;
     this.items=0;this.maxItems=20;
     this.color=CFG.C.cart;this.colorDark=CFG.C.cartDark;
-    this.boostCD=0;this.boosting=0;this.catchCD=0;
+    this.boostCD=0;this.boosting=0;this.catchCD=0;this.t=0;
   }
   update(shelves,map){
-    if(this.boostCD>0)this.boostCD--;
+    this.t++;if(this.boostCD>0)this.boostCD--;
     if(this.boosting>0)this.boosting--;
     if(this.catchCD>0)this.catchCD--;
     const boosted=this.boosting>0;
@@ -254,70 +254,107 @@ class Cart {
   }
   draw(cx){
     cx.save();cx.translate(this.x,this.y);cx.rotate(this.angle+Math.PI/2);
-    const hw=this.w/2+this.items*0.5,hh=this.h/2+this.items*0.5;
+    const grow=this.items*0.4;
+    const hw=this.w/2+grow,hh=this.h/2+grow;
     const OL=CFG.C.outline;
+
     // Shadow
-    cx.fillStyle='rgba(0,0,0,0.12)';cx.fillRect(-hw+2,-hh+2,hw*2,hh*2);
-    // Cart body
-    fRect(cx,-hw,-hh,hw*2,hh*2,this.color,OL);
-    // Cart handle (front)
-    cx.fillStyle=this.colorDark;cx.fillRect(-3,-hh-6,6,8);
-    cx.strokeStyle=OL;cx.lineWidth=1.5;cx.strokeRect(-3,-hh-6,6,8);
-    // Cart rim
-    cx.fillStyle='rgba(255,255,255,0.2)';cx.fillRect(-hw+2,-hh+2,hw*2-4,3);
-    // Wheels
-    cx.fillStyle='#333';
-    cx.fillRect(-hw-2,-hh+3,4,6);cx.fillRect(hw-2,-hh+3,4,6);
-    cx.fillRect(-hw-2,hh-9,4,6);cx.fillRect(hw-2,hh-9,4,6);
-    // Items inside (books)
-    const itemCols=['#e63946','#2980b9','#27ae60','#8e44ad','#e67e22','#d4a017','#1abc9c','#c0392b'];
-    for(let i=0;i<this.items;i++){
-      const ix=-hw+4+(i%4)*((hw*2-8)/4);
-      const iy=-hh+6+Math.floor(i/4)*6;
-      cx.fillStyle=itemCols[i%itemCols.length];
-      cx.fillRect(ix,iy,5,4);
+    cx.fillStyle='rgba(0,0,0,0.15)';
+    cx.beginPath();cx.ellipse(2,3,hw+2,hh+2,0,0,6.28);cx.fill();
+
+    // 4 wheels (small black circles)
+    cx.fillStyle='#444';cx.strokeStyle=OL;cx.lineWidth=1;
+    const wxo=hw-2,wyo=hh-3;
+    fCirc(cx,-wxo,-wyo,3,'#555',OL);fCirc(cx,wxo,-wyo,3,'#555',OL);
+    fCirc(cx,-wxo,wyo,3,'#555',OL);fCirc(cx,wxo,wyo,3,'#555',OL);
+
+    // Cart basket — trapezoid (wider at top, narrower at bottom)
+    const topW=hw,botW=hw*0.75;
+    cx.fillStyle=this.color;cx.strokeStyle=OL;cx.lineWidth=2;
+    cx.beginPath();
+    cx.moveTo(-topW,-hh+4);cx.lineTo(topW,-hh+4);
+    cx.lineTo(botW,hh-2);cx.lineTo(-botW,hh-2);
+    cx.closePath();cx.fill();cx.stroke();
+    // Wire mesh pattern (horizontal lines)
+    cx.strokeStyle='rgba(255,255,255,0.3)';cx.lineWidth=0.8;
+    for(let gy=-hh+10;gy<hh-4;gy+=5){
+      const t=(gy+hh)/(hh*2);
+      const lw=topW+(botW-topW)*t;
+      cx.beginPath();cx.moveTo(-lw,gy);cx.lineTo(lw,gy);cx.stroke();
     }
-    // Person sitting on cart
-    const skinCol='#f0c8a0', hairCol=this.isPlayer?'#3a2010':'#2a2a30';
+    // Vertical wire lines
+    for(let gx=-topW+5;gx<topW;gx+=6){
+      cx.beginPath();cx.moveTo(gx,-hh+5);cx.lineTo(gx*0.75,hh-3);cx.stroke();
+    }
+    // Basket rim (thick top edge)
+    cx.fillStyle=this.colorDark;cx.strokeStyle=OL;cx.lineWidth=1.5;
+    cx.beginPath();cx.moveTo(-topW-1,-hh+2);cx.lineTo(topW+1,-hh+2);cx.lineTo(topW+1,-hh+6);cx.lineTo(-topW-1,-hh+6);cx.closePath();cx.fill();cx.stroke();
+
+    // Handle bar (curved arch at front)
+    cx.strokeStyle='#888';cx.lineWidth=2.5;
+    cx.beginPath();cx.moveTo(-6,-hh+3);cx.quadraticCurveTo(0,-hh-10,6,-hh+3);cx.stroke();
+    cx.strokeStyle=OL;cx.lineWidth=1;
+    cx.beginPath();cx.moveTo(-6,-hh+3);cx.quadraticCurveTo(0,-hh-10,6,-hh+3);cx.stroke();
+
+    // Items inside basket (books peeking out)
+    const itemCols=['#e63946','#2980b9','#27ae60','#8e44ad','#e67e22','#d4a017','#1abc9c','#c0392b'];
+    const shown=Math.min(this.items,12);
+    for(let i=0;i<shown;i++){
+      const t2=i/Math.max(shown,1);
+      const ix=-botW+4+t2*(botW*2-10);
+      cx.fillStyle=itemCols[i%itemCols.length];
+      cx.fillRect(ix,-hh+7,4,5);
+      cx.strokeStyle=OL;cx.lineWidth=0.5;cx.strokeRect(ix,-hh+7,4,5);
+    }
+
+    // Person pushing cart (behind it)
+    const skinCol='#f0c8a0',hairCol=this.isPlayer?'#3a2010':'#2a2a30';
     const shirtCol=this.isPlayer?CFG.C.empikRed:this.color;
-    // Legs (straddling cart sides)
+    // Body
+    fRect(cx,-5,hh+1,10,10,shirtCol,OL);
+    // Arms reaching to handle
+    cx.strokeStyle=shirtCol;cx.lineWidth=2.5;
+    cx.beginPath();cx.moveTo(-4,hh+3);cx.lineTo(-5,-hh+4);cx.stroke();
+    cx.beginPath();cx.moveTo(4,hh+3);cx.lineTo(5,-hh+4);cx.stroke();
+    cx.strokeStyle=OL;cx.lineWidth=1;
+    cx.beginPath();cx.moveTo(-4,hh+3);cx.lineTo(-5,-hh+4);cx.stroke();
+    cx.beginPath();cx.moveTo(4,hh+3);cx.lineTo(5,-hh+4);cx.stroke();
+    // Hands on handle
+    fCirc(cx,-4,-hh-5,2,skinCol);fCirc(cx,4,-hh-5,2,skinCol);
+    // Head
+    fRect(cx,-4,hh+10,8,8,skinCol,OL);
+    // Hair
+    cx.fillStyle=hairCol;cx.fillRect(-4,hh+9,8,3);
+    // Eyes
+    cx.fillStyle=OL;cx.fillRect(-2,hh+13,2,2);cx.fillRect(2,hh+13,2,2);
+    // Player glasses
+    if(this.isPlayer){
+      cx.strokeStyle=CFG.C.empikRed;cx.lineWidth=1;
+      cx.strokeRect(-3,hh+12,3,3);cx.strokeRect(1,hh+12,3,3);
+    }
+    // Legs (walking animation)
+    const legAnim=Math.abs(this.speed)>0.3?Math.sin(this.t*0.3||0)*3:0;
     cx.fillStyle='#3060b8';
-    cx.fillRect(-hw-3,2,5,8);cx.fillRect(hw-2,2,5,8);
-    cx.strokeStyle=OL;cx.lineWidth=1;cx.strokeRect(-hw-3,2,5,8);cx.strokeRect(hw-2,2,5,8);
+    cx.fillRect(-4,hh+18+legAnim,4,6);cx.fillRect(1,hh+18-legAnim,4,6);
+    cx.strokeStyle=OL;cx.lineWidth=1;
+    cx.strokeRect(-4,hh+18+legAnim,4,6);cx.strokeRect(1,hh+18-legAnim,4,6);
     // Shoes
     cx.fillStyle='#4a3020';
-    cx.fillRect(-hw-4,9,6,3);cx.fillRect(hw-2,9,6,3);
-    // Body/torso
-    fRect(cx,-5,-4,10,12,shirtCol,OL);
-    // Arms reaching to handle
-    cx.fillStyle=shirtCol;cx.strokeStyle=OL;cx.lineWidth=1;
-    cx.fillRect(-6,-6,3,10);cx.strokeRect(-6,-6,3,10);
-    cx.fillRect(3,-6,3,10);cx.strokeRect(3,-6,3,10);
-    // Hands on handle bar
-    cx.fillStyle=skinCol;
-    cx.fillRect(-4,-hh-3,3,3);cx.fillRect(1,-hh-3,3,3);
-    // Head
-    fRect(cx,-4,-12,8,9,skinCol,OL);
-    // Hair
-    cx.fillStyle=hairCol;cx.fillRect(-4,-13,8,4);
-    cx.strokeStyle=OL;cx.lineWidth=1;cx.strokeRect(-4,-13,8,4);
-    // Eyes (looking forward)
-    cx.fillStyle=OL;cx.fillRect(-2,-9,2,2);cx.fillRect(2,-9,2,2);
-    // Player: glasses
-    // Glasses
-    cx.strokeStyle=CFG.C.empikRed;cx.lineWidth=1;
-    cx.strokeRect(-3,-10,3,3);cx.strokeRect(1,-10,3,3);
+    cx.fillRect(-5,hh+23+Math.max(legAnim,0),5,3);
+    cx.fillRect(1,hh+23+Math.max(-legAnim,0),5,3);
+
     // Caught flash
     if(this.catchCD>0&&this.catchCD%8<4){
-      cx.fillStyle='rgba(255,0,0,0.2)';cx.fillRect(-hw,-hh,hw*2,hh*2);
+      cx.globalAlpha=0.3;cx.fillStyle='#ff0000';
+      cx.beginPath();cx.moveTo(-topW,-hh);cx.lineTo(topW,-hh);cx.lineTo(botW,hh);cx.lineTo(-botW,hh);cx.closePath();cx.fill();
+      cx.globalAlpha=1;
     }
     // Boost flame
     if(this.boosting>0){
-      cx.fillStyle='#f0c040';cx.fillRect(-3,hh,6,4+Math.random()*4);
-      cx.fillStyle='#e63946';cx.fillRect(-2,hh+3,4,3+Math.random()*3);
+      cx.fillStyle='#f0c040';cx.fillRect(-4,hh+26,8,5+Math.random()*5);
+      cx.fillStyle='#e63946';cx.fillRect(-3,hh+30,6,4+Math.random()*4);
     }
     cx.restore();
-    // Boost trail
     if(this.boosting>0){G.tireMarks.push({x:this.x,y:this.y,life:60});}
   }
 }
