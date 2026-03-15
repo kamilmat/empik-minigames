@@ -17,7 +17,7 @@ canvas{display:block;width:100%;height:100%}
 // CONFIG
 // ============================================================
 const CFG = {
-  CART_ACCEL: 0.15, CART_MAX_SPEED: 4, CART_FRICTION: 0.96, CART_TURN: 0.045,
+  CART_ACCEL: 0.18, CART_MAX_SPEED: 4.5, CART_FRICTION: 0.96, CART_TURN: 0.055,
   CART_BRAKE: 0.92, CART_DRIFT: 0.88,
   C: {
     floor:'#e0d4c4', floorTile:'#d4c8b4', wall:'#a09080',
@@ -88,16 +88,16 @@ function generateMap(){
   shelves.push({x:0,y:0,w:20,h:mh,isWall:true});
   shelves.push({x:mw-20,y:0,w:20,h:mh,isWall:true});
 
-  // Shelf rows (aisles)
+  // Shelf rows — wide aisles (120px between shelves)
   const aisleConfigs=[
-    {x:150, y:100, count:5, dir:'v', len:250, gap:80},
-    {x:500, y:100, count:5, dir:'v', len:250, gap:80},
-    {x:850, y:100, count:5, dir:'v', len:250, gap:80},
-    {x:1200, y:100, count:5, dir:'v', len:250, gap:80},
-    {x:1550, y:100, count:4, dir:'v', len:250, gap:80},
-    // Horizontal display tables
-    {x:200, y:1400, count:3, dir:'h', len:300, gap:120},
-    {x:1000, y:1500, count:2, dir:'h', len:200, gap:100},
+    {x:180, y:120, count:3, dir:'v', len:200, gap:140},
+    {x:550, y:120, count:3, dir:'v', len:200, gap:140},
+    {x:920, y:120, count:3, dir:'v', len:200, gap:140},
+    {x:1290, y:120, count:3, dir:'v', len:200, gap:140},
+    {x:1660, y:150, count:2, dir:'v', len:200, gap:160},
+    // Horizontal display tables (bottom area)
+    {x:250, y:1350, count:2, dir:'h', len:250, gap:200},
+    {x:1000, y:1400, count:2, dir:'h', len:200, gap:180},
   ];
 
   for(const cfg of aisleConfigs){
@@ -125,9 +125,9 @@ function generateMap(){
       let bx,by;
       if(s.w>s.h){// horizontal shelf
         bx=s.x+Math.random()*s.w;
-        by=s.y+(side>0?s.h+15:-25)+Math.random()*10;
+        by=s.y+(side>0?s.h+30:-40)+Math.random()*10;
       } else {// vertical shelf
-        bx=s.x+(side>0?s.w+15:-25)+Math.random()*10;
+        bx=s.x+(side>0?s.w+30:-40)+Math.random()*10;
         by=s.y+Math.random()*s.h;
       }
       // Don't place too close to walls or cash register
@@ -180,17 +180,18 @@ class Cart {
     else this.updateAI(shelves,map);
   }
   updatePlayer(shelves,map){
-    // Steering
-    if(keys['ArrowLeft']||keys['KeyA'])this.angle-=CFG.CART_TURN*(0.5+Math.abs(this.speed)*0.3);
-    if(keys['ArrowRight']||keys['KeyD'])this.angle+=CFG.CART_TURN*(0.5+Math.abs(this.speed)*0.3);
-    // Acceleration
+    // GTA 1 style: left/right always rotates, even when stationary
+    const turnSpeed=CFG.CART_TURN;
+    if(keys['ArrowLeft']||keys['KeyA'])this.angle-=turnSpeed;
+    if(keys['ArrowRight']||keys['KeyD'])this.angle+=turnSpeed;
+    // Up = accelerate forward, Down = reverse
     if(keys['ArrowUp']||keys['KeyW'])this.speed+=CFG.CART_ACCEL;
     else if(keys['ArrowDown']||keys['KeyS'])this.speed-=CFG.CART_ACCEL*0.7;
     else this.speed*=CFG.CART_FRICTION;
-    // Brake/drift
+    // Brake/handbrake
     if(keys['Space']||keys['ShiftLeft']||keys['ShiftRight'])this.speed*=CFG.CART_BRAKE;
-    // Speed cap (slower with more items)
-    const maxSp=CFG.CART_MAX_SPEED-this.items*0.15;
+    // Speed cap
+    const maxSp=CFG.CART_MAX_SPEED-this.items*0.12;
     this.speed=Math.max(-maxSp*0.5,Math.min(this.speed,maxSp));
     // Honk
     if(keys['KeyE'])Audio.honk();
@@ -229,22 +230,29 @@ class Cart {
   move(shelves,map){
     const vx=Math.cos(this.angle)*this.speed;
     const vy=Math.sin(this.angle)*this.speed;
-    const nx=this.x+vx, ny=this.y+vy;
-    // Collision with shelves/walls
-    const hw=this.w/2+this.items*0.5,hh=this.h/2+this.items*0.5;
-    let blocked=false;
+    const hw=this.w/2+this.items*0.5+2,hh=this.h/2+this.items*0.5+2;
+    // Move X first, resolve collisions
+    this.x+=vx;
     for(const s of shelves){
-      if(nx-hw<s.x+s.w && nx+hw>s.x && ny-hh<s.y+s.h && ny+hh>s.y){
-        blocked=true;
-        this.speed*=-0.3; // bounce
-        if(Math.abs(this.speed)>1)Audio.crash();
-        break;
+      if(this.x-hw<s.x+s.w && this.x+hw>s.x && this.y-hh<s.y+s.h && this.y+hh>s.y){
+        if(vx>0)this.x=s.x-hw;
+        else if(vx<0)this.x=s.x+s.w+hw;
+        this.speed*=0.3;
+        if(Math.abs(this.speed)>0.8)Audio.crash();
       }
     }
-    if(!blocked){
-      this.x=Math.max(hw+20,Math.min(nx,map.w-hw-20));
-      this.y=Math.max(hh+20,Math.min(ny,map.h-hh-20));
+    // Move Y, resolve collisions
+    this.y+=vy;
+    for(const s of shelves){
+      if(this.x-hw<s.x+s.w && this.x+hw>s.x && this.y-hh<s.y+s.h && this.y+hh>s.y){
+        if(vy>0)this.y=s.y-hh;
+        else if(vy<0)this.y=s.y+s.h+hh;
+        this.speed*=0.3;
+      }
     }
+    // Clamp to map
+    this.x=Math.max(hw+22,Math.min(this.x,map.w-hw-22));
+    this.y=Math.max(hh+22,Math.min(this.y,map.h-hh-22));
   }
   draw(cx){
     cx.save();cx.translate(this.x,this.y);cx.rotate(this.angle);
