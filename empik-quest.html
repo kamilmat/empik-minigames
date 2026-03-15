@@ -810,35 +810,35 @@ function drawFallingPages(){
 function drawHUD(){
   ctx.save();
   // Score panel
-  const bk=G.player?G.player.booksCollected:0;
   const total=G.collectibles?G.collectibles.length:0;
   const collected=G.collectibles?G.collectibles.filter(c=>c.collected).length:0;
-  fRect(ctx,10,10,170,48,'rgba(255,255,255,0.88)');
-  ctx.strokeStyle=CFG.C.shelf;ctx.lineWidth=2;ctx.strokeRect(10,10,170,48);
+  const cd=G.player?G.player.dashCD/CFG.DASH_COOLDOWN:0;
+  fRect(ctx,10,10,170,60,'rgba(255,255,255,0.88)');
+  ctx.strokeStyle=CFG.C.shelf;ctx.lineWidth=2;ctx.strokeRect(10,10,170,60);
+  // Score
   ctx.font='bold 15px monospace';ctx.fillStyle=CFG.C.text;
-  ctx.fillText(`WYNIK: ${G.score}`,18,30);
-  ctx.font='12px monospace';ctx.fillStyle=CFG.C.empikRed;
-  ctx.fillText(`${collected}/${total}`,18,48);
-  ctx.font='11px monospace';ctx.fillStyle=CFG.C.text+'88';
-  ctx.fillText(levelNames[G.level]||'',75,48);
-  // Lives
+  ctx.fillText(`WYNIK: ${G.score}`,18,28);
+  // Collected + level name
+  ctx.font='11px monospace';ctx.fillStyle=CFG.C.empikRed;
+  ctx.fillText(`${collected}/${total}`,18,42);
+  ctx.fillStyle=CFG.C.text+'88';
+  ctx.fillText(levelNames[G.level]||'',65,42);
+  // Dash bar inside panel
+  ctx.fillStyle='rgba(0,0,0,0.06)';ctx.fillRect(18,52,100,5);
+  ctx.fillStyle=cd>0?CFG.C.empikRed:CFG.C.teal;
+  ctx.fillRect(18,52,100*(1-cd),5);
+  ctx.font='8px monospace';ctx.fillStyle=CFG.C.text+'66';ctx.fillText('ZRYW',122,57);
+  // Lives (right side)
   fRect(ctx,W-140,10,130,35,'rgba(255,255,255,0.85)');
   ctx.strokeStyle=CFG.C.shelf;ctx.lineWidth=2;ctx.strokeRect(W-140,10,130,35);
   for(let i=0;i<G.lives;i++){
     const lx=W-40-i*35;
-    // Mini book
     ctx.fillStyle=CFG.C.empikRed;ctx.fillRect(lx-6,16,14,18);
     ctx.fillStyle=CFG.C.empikRedDark;ctx.fillRect(lx-6,16,4,18);
     ctx.strokeStyle=CFG.C.outline;ctx.lineWidth=1.5;ctx.strokeRect(lx-6,16,14,18);
     ctx.fillStyle=CFG.C.page;
     ctx.fillRect(lx,20,6,1.5);ctx.fillRect(lx,23,6,1.5);ctx.fillRect(lx,26,6,1.5);
   }
-  // Dash cooldown bar under score panel
-  const cd=G.player?G.player.dashCD/CFG.DASH_COOLDOWN:0;
-  ctx.fillStyle='rgba(0,0,0,0.08)';ctx.fillRect(12,60,80,4);
-  ctx.fillStyle=cd>0?CFG.C.empikRed:CFG.C.teal;
-  ctx.fillRect(12,60,80*(1-cd),4);
-  ctx.font='8px monospace';ctx.fillStyle=CFG.C.text+'66';ctx.fillText('ZRYW',94,64);
   ctx.restore();
 }
 
