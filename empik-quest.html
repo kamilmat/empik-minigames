@@ -286,15 +286,18 @@ class Player {
 
     // === CARTOON CHARACTER with pseudo-3D growth ===
     const OL=CFG.C.outline;
-    // 3D level: 0→1 based on books collected (maxes at ~15 books)
-    const d3=Math.min(this.booksCollected/15,1);
-    // Shadow on ground (grows with 3D)
-    if(this.onGround){
-      cx.fillStyle='rgba(0,0,0,'+(0.1+d3*0.15)+')';
-      cx.beginPath();cx.ellipse(px+this.w/2,py+this.h+1,this.w*(0.4+d3*0.15),2+d3*3,0,0,6.28);cx.fill();
+    // 3D level: 0→1 based on books collected (maxes at ~8 books)
+    const d3=Math.min(this.booksCollected/8,1);
+    // Slight scale-up with 3D (character feels bigger/bolder)
+    const sc=1+d3*0.12;
+    if(d3>0.05){
+      cx.translate(px+this.w/2,py+this.h);cx.scale(sc,sc);cx.translate(-(px+this.w/2),-(py+this.h));
     }
-    // 3D: dark side strip (left side of character, grows wider)
-    const dw=Math.floor(d3*4); // 0-4px dark side
+    // Shadow on ground (grows with 3D)
+    cx.fillStyle='rgba(0,0,0,'+(0.12+d3*0.2)+')';
+    cx.beginPath();cx.ellipse(px+this.w/2,py+this.h+2,this.w*(0.35+d3*0.25),2+d3*5,0,0,6.28);cx.fill();
+    // 3D: dark side strip width
+    const dw=Math.round(d3*5); // 0-5px dark side
 
     // LEGS
     const legW=6,legCol=isDash?'#c09820':'#3060b8';
@@ -392,10 +395,11 @@ class Player {
       cx.strokeStyle='#805030';cx.lineWidth=1;cx.beginPath();
       cx.arc(px+this.w/2,py+10,3,0.1,Math.PI-0.1);cx.stroke();
     }
-    // 3D: golden aura at high levels
-    if(d3>0.7){
-      cx.strokeStyle='rgba(240,192,64,'+(0.15+Math.sin(this.af*0.1)*0.1)+')';
-      cx.lineWidth=2;cx.strokeRect(px-2,py-2,this.w+4,this.h+4);
+    // 3D: golden aura at mid+ levels
+    if(d3>0.4){
+      const aa=0.15+d3*0.2+Math.sin(this.af*0.08)*0.08;
+      cx.strokeStyle='rgba(240,192,64,'+aa+')';
+      cx.lineWidth=1+d3*2;cx.strokeRect(px-3,py-3,this.w+6,this.h+6);
     }
 
     cx.restore();
@@ -738,26 +742,22 @@ function drawBG(){
 function drawStoreShelf(par,alpha,shelfCol,mh,xh){
   const seed=par*1000,ox=-cam.x*par,bw=100;
   const si=Math.floor(-ox/bw)-2,cnt=Math.ceil(W/bw)+5;
-  // Muted book tones — don't compete with gameplay
-  const bookCols=['#a08060','#907050','#b09070','#806848','#98805a','#887058','#a89070','#786040'];
   ctx.globalAlpha=alpha;
   for(let i=si;i<si+cnt;i++){
     const h=mh+prand(i*7+seed)*(xh-mh);
-    const sx=i*bw+ox;
+    // Round to integer pixel to prevent subpixel flicker
+    const sx=Math.round(i*bw+ox);
     if(sx>W+bw||sx<-bw)continue;
-    ctx.fillStyle=shelfCol;ctx.fillRect(sx,H-h,bw-10,h);
-    const rowH=20;
-    for(let ry=H-h+5;ry<H-8;ry+=rowH+4){
-      ctx.fillStyle=shelfCol;ctx.fillRect(sx,ry+rowH,bw-10,3);
-      let bx2=sx+3;
-      while(bx2<sx+bw-16){
-        const bwid=4+prand(bx2*13+ry*7+seed)*4;
-        const ci=Math.floor(prand(bx2*7+ry*3+seed)*bookCols.length);
-        ctx.fillStyle=bookCols[ci];
-        ctx.fillRect(bx2,ry+1,bwid,rowH-1);
-        bx2+=bwid+1;
-      }
+    const sw=bw-10;
+    // Simple solid shelf silhouette — no individual books
+    ctx.fillStyle=shelfCol;ctx.fillRect(sx,H-h,sw,h);
+    // Horizontal shelf planks only
+    for(let ry=H-h+22;ry<H-8;ry+=26){
+      ctx.fillStyle='rgba(255,255,255,0.1)';ctx.fillRect(sx,ry,sw,2);
+      ctx.fillStyle='rgba(0,0,0,0.05)';ctx.fillRect(sx,ry+2,sw,1);
     }
+    // Top edge highlight
+    ctx.fillStyle='rgba(255,255,255,0.12)';ctx.fillRect(sx,H-h,sw,2);
   }
   ctx.globalAlpha=1;
 }
@@ -794,17 +794,22 @@ function drawFallingPages(){
 function drawHUD(){
   ctx.save();
   // Score panel
-  fRect(ctx,10,10,200,50,'rgba(255,255,255,0.85)');
-  ctx.strokeStyle=CFG.C.shelf;ctx.lineWidth=2;ctx.strokeRect(10,10,200,50);
+  const bk=G.player?G.player.booksCollected:0;
+  const totalBooks=G.collectibles?G.collectibles.filter(c=>c.type==='data').length:0;
+  fRect(ctx,10,10,220,62,'rgba(255,255,255,0.88)');
+  ctx.strokeStyle=CFG.C.shelf;ctx.lineWidth=2;ctx.strokeRect(10,10,220,62);
   // Book icon
-  ctx.fillStyle=CFG.C.empikRed;ctx.fillRect(18,20,10,14);
-  ctx.fillStyle=CFG.C.empikRedDark;ctx.fillRect(18,20,3,14);
-  ctx.fillStyle=CFG.C.page;ctx.fillRect(22,23,5,1.5);ctx.fillRect(22,26,5,1.5);
-  ctx.font='bold 18px monospace';ctx.fillStyle=CFG.C.gold;
-  ctx.fillText(`WYNIK: ${G.score}`,34,35);
-  ctx.font='12px monospace';ctx.fillStyle=CFG.C.text;
-  ctx.fillText(`ROZDZIAŁ ${G.level+1}/${G.totalLevels}`,20,52);
-  ctx.fillStyle=CFG.C.text+'88';ctx.fillText(levelNames[G.level]||'',115,52);
+  ctx.fillStyle=CFG.C.empikRed;ctx.fillRect(18,18,10,14);
+  ctx.fillStyle=CFG.C.empikRedDark;ctx.fillRect(18,18,3,14);
+  ctx.fillStyle=CFG.C.page;ctx.fillRect(22,21,5,1.5);ctx.fillRect(22,24,5,1.5);
+  ctx.font='bold 16px monospace';ctx.fillStyle=CFG.C.text;
+  ctx.fillText(`WYNIK: ${G.score}`,34,31);
+  // Books collected counter
+  ctx.font='bold 13px monospace';ctx.fillStyle=CFG.C.empikRed;
+  ctx.fillText(`📖 ${bk}/${totalBooks}`,34,48);
+  // Level
+  ctx.font='11px monospace';ctx.fillStyle=CFG.C.text+'88';
+  ctx.fillText(`ROZDZIAŁ ${G.level+1} — ${levelNames[G.level]||''}`,20,64);
   // Lives
   fRect(ctx,W-140,10,130,35,'rgba(255,255,255,0.85)');
   ctx.strokeStyle=CFG.C.shelf;ctx.lineWidth=2;ctx.strokeRect(W-140,10,130,35);
