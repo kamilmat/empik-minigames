@@ -423,7 +423,7 @@ function startLevel(n){
   const cfg=levelCfg[n]||levelCfg[0];
   G.map=generateMap(n);
   G.player=new Cart(50,G.map.h/2,0);
-  cam.x=G.player.x-W/2;cam.y=G.player.y-H/2;
+  cam.x=G.player.x-W/2;cam.y=G.player.y-H/2;updateCam();
   G.guards=[];G.tireMarks=[];G.score=0;G.delivered=0;G.lives=3;
   G.goal=cfg.goal;G.timeLeft=cfg.time*60;G.totalTime=cfg.time;
   // Spawn guards away from player
@@ -446,8 +446,11 @@ function updateCam(){
   if(!G.player)return;
   cam.x+=(G.player.x-W/2-cam.x)*0.1;
   cam.y+=(G.player.y-H/2-cam.y)*0.1;
-  cam.x=Math.max(0,Math.min(cam.x,G.map.w-W));
-  cam.y=Math.max(0,Math.min(cam.y,G.map.h-H));
+  // Center map if smaller than screen
+  if(G.map.w<=W)cam.x=(G.map.w-W)/2;
+  else cam.x=Math.max(0,Math.min(cam.x,G.map.w-W));
+  if(G.map.h<=H)cam.y=(G.map.h-H)/2;
+  else cam.y=Math.max(0,Math.min(cam.y,G.map.h-H));
 }
 
 // ============================================================
