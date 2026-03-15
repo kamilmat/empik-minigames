@@ -180,8 +180,8 @@ class Cart {
     else this.updateAI(shelves,map);
   }
   updatePlayer(shelves,map){
-    // GTA 1 style: left/right always rotates, even when stationary
-    const turnSpeed=CFG.CART_TURN;
+    // GTA 1 style: steering only works when moving
+    const turnSpeed=CFG.CART_TURN*Math.min(Math.abs(this.speed)/1.5,1);
     if(keys['ArrowLeft']||keys['KeyA'])this.angle-=turnSpeed;
     if(keys['ArrowRight']||keys['KeyD'])this.angle+=turnSpeed;
     // Up = accelerate forward, Down = reverse
