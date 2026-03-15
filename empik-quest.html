@@ -721,24 +721,58 @@ function drawBG(){
   // Falling pages
   drawFallingPages();
 }
+// Shelf product silhouette drawers (all muted, single color)
+function drawShelfProduct(cx,x,y,type,col){
+  cx.fillStyle=col;cx.strokeStyle=col;cx.lineWidth=1;
+  if(type===0){// Book standing
+    cx.fillRect(x,y-14,6,14);cx.fillRect(x+1,y-14,1,14); // spine line
+  } else if(type===1){// CD/vinyl
+    cx.beginPath();cx.arc(x+6,y-7,6,0,6.28);cx.fill();
+    cx.fillStyle='rgba(255,255,255,0.15)';cx.beginPath();cx.arc(x+6,y-7,2,0,6.28);cx.fill();
+  } else if(type===2){// Headphones
+    cx.beginPath();cx.arc(x+6,y-10,5,Math.PI,0);cx.stroke();
+    cx.fillRect(x+1,y-10,3,5);cx.fillRect(x+9,y-10,3,5);
+  } else if(type===3){// Mug
+    cx.fillRect(x+1,y-10,8,10);
+    cx.beginPath();cx.arc(x+9,y-6,3,4.7,1.6);cx.stroke();
+  } else if(type===4){// Game box
+    cx.fillRect(x,y-16,10,16);cx.fillRect(x+2,y-14,6,3); // label
+  } else if(type===5){// Book leaning
+    cx.save();cx.translate(x+5,y);cx.rotate(-0.2);cx.fillRect(-3,-13,6,13);cx.restore();
+  } else if(type===6){// Tablet/ereader
+    cx.strokeRect(x+1,y-12,9,12);cx.fillRect(x+3,y-10,5,7);
+  } else {// Stack of books
+    cx.fillRect(x,y-4,12,4);cx.fillRect(x+1,y-8,10,4);cx.fillRect(x+2,y-11,8,3);
+  }
+}
 function drawStoreShelf(par,alpha,shelfCol,mh,xh){
   const seed=par*1000,ox=-cam.x*par,bw=100;
   const si=Math.floor(-ox/bw)-2,cnt=Math.ceil(W/bw)+5;
+  const prodCol='rgba(80,60,40,0.35)'; // muted brown, very desaturated
   ctx.globalAlpha=alpha;
   for(let i=si;i<si+cnt;i++){
     const h=mh+prand(i*7+seed)*(xh-mh);
-    // Round to integer pixel to prevent subpixel flicker
     const sx=Math.round(i*bw+ox);
     if(sx>W+bw||sx<-bw)continue;
     const sw=bw-10;
-    // Simple solid shelf silhouette — no individual books
+    // Shelf body
     ctx.fillStyle=shelfCol;ctx.fillRect(sx,H-h,sw,h);
-    // Horizontal shelf planks only
+    // Shelves with products
+    let rowIdx=0;
     for(let ry=H-h+22;ry<H-8;ry+=26){
+      // Plank
       ctx.fillStyle='rgba(255,255,255,0.1)';ctx.fillRect(sx,ry,sw,2);
       ctx.fillStyle='rgba(0,0,0,0.05)';ctx.fillRect(sx,ry+2,sw,1);
+      // Products on this shelf (2-3 per shelf)
+      const np=2+Math.floor(prand(i*13+rowIdx*7+seed)*2);
+      for(let pi=0;pi<np;pi++){
+        const px2=sx+5+pi*Math.floor((sw-15)/np);
+        const ptype=Math.floor(prand(i*31+rowIdx*17+pi*43+seed)*8);
+        drawShelfProduct(ctx,px2,ry,ptype,prodCol);
+      }
+      rowIdx++;
     }
-    // Top edge highlight
+    // Top edge
     ctx.fillStyle='rgba(255,255,255,0.12)';ctx.fillRect(sx,H-h,sw,2);
   }
   ctx.globalAlpha=1;
