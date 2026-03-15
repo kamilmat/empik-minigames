@@ -1334,7 +1334,7 @@ function drawLevelSummary(){
   // Paragon animation (receipt) — rolls out from top
   if(G.stateT>30){
     const rh=Math.min((G.stateT-30)*3,180);
-    const rw=130,rx=W/2+pw/2-rw-10,ry=py2+30;
+    const rw=130,rx=W/2+pw/2+15,ry=py2+30;
     // Paper
     fRect(ctx,rx,ry,rw,rh,CFG.C.page,CFG.C.outline);
     // Torn bottom edge
