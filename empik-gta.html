@@ -76,11 +76,71 @@ function fRect(cx,x,y,w,h,fill,stroke){
 // ============================================================
 // MAP GENERATION — Empik store layout
 // ============================================================
-function generateMap(){
-  const mw=1600, mh=1200;
-  const shelves=[];
-  const books=[];
-  const cashRegister={x:mw-120, y:mh/2-30, w:80, h:60};
+function generateMap(level){
+  // Each level has unique size, layout, and feel
+  const layouts=[
+    // L1: TUTORIAL — small, open, few shelves, kasa close
+    {mw:800,mh:600,shelves:[
+      {x:200,y:80,w:35,h:140},{x:200,y:280,w:35,h:140},{x:200,y:460,w:35,h:100},
+      {x:420,y:80,w:35,h:180},{x:420,y:340,w:35,h:120},
+    ],cashX:700,cashY:270,goldRate:0.15,booksPerShelf:4},
+    // L2: REGULARNE ZAKUPY — medium, classic aisles
+    {mw:1200,mh:900,shelves:[
+      {x:150,y:70,w:35,h:160},{x:150,y:290,w:35,h:160},{x:150,y:510,w:35,h:160},{x:150,y:700,w:35,h:120},
+      {x:370,y:70,w:35,h:160},{x:370,y:290,w:35,h:160},{x:370,y:510,w:35,h:160},
+      {x:590,y:70,w:35,h:200},{x:590,y:340,w:35,h:200},{x:590,y:610,w:35,h:160},
+      {x:810,y:100,w:35,h:180},{x:810,y:350,w:35,h:180},{x:810,y:600,w:35,h:160},
+      // Horizontal displays
+      {x:200,y:780,w:180,h:35},{x:500,y:780,w:180,h:35},
+    ],cashX:1080,cashY:420,goldRate:0.1,booksPerShelf:4},
+    // L3: GODZINY SZCZYTU — bigger, tighter aisles, more shelves
+    {mw:1400,mh:1000,shelves:[
+      {x:120,y:60,w:35,h:140},{x:120,y:250,w:35,h:140},{x:120,y:440,w:35,h:140},{x:120,y:630,w:35,h:140},{x:120,y:800,w:35,h:120},
+      {x:300,y:60,w:35,h:140},{x:300,y:250,w:35,h:140},{x:300,y:440,w:35,h:140},{x:300,y:630,w:35,h:140},
+      {x:480,y:60,w:35,h:180},{x:480,y:300,w:35,h:180},{x:480,y:540,w:35,h:180},{x:480,y:780,w:35,h:140},
+      {x:660,y:60,w:35,h:140},{x:660,y:250,w:35,h:140},{x:660,y:440,w:35,h:180},{x:660,y:680,w:35,h:140},
+      {x:840,y:80,w:35,h:180},{x:840,y:320,w:35,h:180},{x:840,y:560,w:35,h:200},
+      {x:1020,y:100,w:35,h:200},{x:1020,y:380,w:35,h:200},{x:1020,y:650,w:35,h:160},
+      // Display islands
+      {x:250,y:850,w:160,h:35},{x:550,y:880,w:160,h:35},{x:850,y:850,w:160,h:35},
+    ],cashX:1280,cashY:480,goldRate:0.1,booksPerShelf:3},
+    // L4: LABIRYNT — maze-like, dead ends, tricky
+    {mw:1400,mh:1100,shelves:[
+      // Outer maze walls
+      {x:100,y:60,w:400,h:35},{x:100,y:60,w:35,h:300},
+      {x:600,y:60,w:35,h:200},{x:600,y:60,w:300,h:35},
+      {x:250,y:250,w:250,h:35},{x:250,y:250,w:35,h:200},
+      {x:450,y:350,w:35,h:200},{x:450,y:520,w:200,h:35},
+      {x:100,y:450,w:200,h:35},{x:100,y:450,w:35,h:250},
+      {x:200,y:650,w:35,h:200},{x:200,y:650,w:300,h:35},
+      {x:600,y:350,w:35,h:250},{x:600,y:570,w:300,h:35},
+      {x:800,y:200,w:35,h:400},{x:800,y:200,w:200,h:35},
+      {x:1000,y:100,w:35,h:300},{x:1000,y:370,w:200,h:35},
+      {x:700,y:700,w:35,h:200},{x:700,y:870,w:400,h:35},
+      {x:1050,y:500,w:35,h:250},{x:900,y:500,w:180,h:35},
+      {x:300,y:850,w:35,h:180},{x:300,y:850,w:250,h:35},
+      {x:100,y:750,w:150,h:35},{x:500,y:900,w:35,h:140},
+    ],cashX:1250,cashY:750,goldRate:0.12,booksPerShelf:3},
+    // L5: CZARNY PIĄTEK — huge, chaotic, lots of everything
+    {mw:1800,mh:1400,shelves:[
+      // Dense grid of short shelves
+      {x:120,y:80,w:35,h:120},{x:120,y:260,w:35,h:120},{x:120,y:440,w:35,h:120},{x:120,y:620,w:35,h:120},{x:120,y:800,w:35,h:120},{x:120,y:980,w:35,h:120},
+      {x:300,y:80,w:35,h:120},{x:300,y:260,w:35,h:120},{x:300,y:440,w:35,h:120},{x:300,y:620,w:35,h:120},{x:300,y:800,w:35,h:120},{x:300,y:980,w:35,h:120},
+      {x:480,y:80,w:35,h:120},{x:480,y:260,w:35,h:120},{x:480,y:440,w:35,h:120},{x:480,y:620,w:35,h:120},{x:480,y:800,w:35,h:120},
+      {x:660,y:80,w:35,h:120},{x:660,y:260,w:35,h:120},{x:660,y:440,w:35,h:120},{x:660,y:620,w:35,h:120},{x:660,y:800,w:35,h:120},{x:660,y:1000,w:35,h:120},
+      {x:840,y:100,w:35,h:140},{x:840,y:300,w:35,h:140},{x:840,y:500,w:35,h:140},{x:840,y:700,w:35,h:140},{x:840,y:900,w:35,h:140},
+      {x:1020,y:80,w:35,h:160},{x:1020,y:300,w:35,h:160},{x:1020,y:520,w:35,h:160},{x:1020,y:740,w:35,h:160},{x:1020,y:960,w:35,h:160},
+      {x:1200,y:100,w:35,h:180},{x:1200,y:350,w:35,h:180},{x:1200,y:600,w:35,h:180},{x:1200,y:850,w:35,h:180},
+      {x:1400,y:80,w:35,h:200},{x:1400,y:350,w:35,h:200},{x:1400,y:620,w:35,h:200},{x:1400,y:900,w:35,h:200},
+      // Display tables
+      {x:200,y:1150,w:200,h:35},{x:500,y:1180,w:200,h:35},{x:800,y:1150,w:200,h:35},{x:1100,y:1180,w:200,h:35},
+    ],cashX:1680,cashY:680,goldRate:0.08,booksPerShelf:4},
+  ];
+
+  const L=layouts[level]||layouts[0];
+  const mw=L.mw,mh=L.mh;
+  const shelves=[];const books=[];
+  const cashRegister={x:L.cashX,y:L.cashY,w:80,h:60};
 
   // Outer walls
   shelves.push({x:0,y:0,w:mw,h:20,isWall:true});
@@ -88,55 +148,26 @@ function generateMap(){
   shelves.push({x:0,y:0,w:20,h:mh,isWall:true});
   shelves.push({x:mw-20,y:0,w:20,h:mh,isWall:true});
 
-  // Shelf rows — wide aisles (120px between shelves)
-  const aisleConfigs=[
-    {x:100, y:70, count:4, dir:'v', len:150, gap:55},
-    {x:300, y:70, count:4, dir:'v', len:150, gap:55},
-    {x:500, y:70, count:4, dir:'v', len:150, gap:55},
-    {x:700, y:70, count:4, dir:'v', len:150, gap:55},
-    {x:900, y:70, count:3, dir:'v', len:150, gap:55},
-    {x:1100, y:70, count:3, dir:'v', len:150, gap:55},
-    // Horizontal display tables
-    {x:150, y:950, count:3, dir:'h', len:160, gap:80},
-    {x:800, y:1000, count:2, dir:'h', len:140, gap:80},
-  ];
-
-  for(const cfg of aisleConfigs){
-    for(let i=0;i<cfg.count;i++){
-      let sx,sy,sw,sh;
-      if(cfg.dir==='v'){
-        sw=40; sh=cfg.len;
-        sx=cfg.x; sy=cfg.y+i*(sh+cfg.gap);
-      } else {
-        sw=cfg.len; sh=40;
-        sx=cfg.x+i*(sw+cfg.gap); sy=cfg.y;
-      }
-      if(sy+sh<mh-40 && sx+sw<mw-120){
-        shelves.push({x:sx,y:sy,w:sw,h:sh});
-      }
-    }
-  }
+  // Add layout shelves
+  for(const s of L.shelves)shelves.push({x:s.x,y:s.y,w:s.w,h:s.h});
 
   // Scatter books near shelves
-  for(const s of shelves){
-    if(s.isWall)continue;
-    const nb=2+Math.floor(Math.random()*4);
+  for(const s of L.shelves){
+    const nb=L.booksPerShelf+Math.floor(Math.random()*3);
     for(let i=0;i<nb;i++){
       const side=Math.random()>0.5?1:-1;
       let bx,by;
-      if(s.w>s.h){// horizontal shelf
-        bx=s.x+Math.random()*s.w;
-        by=s.y+(side>0?s.h+30:-40)+Math.random()*10;
-      } else {// vertical shelf
-        bx=s.x+(side>0?s.w+30:-40)+Math.random()*10;
-        by=s.y+Math.random()*s.h;
-      }
-      // Don't place too close to walls or cash register
+      if(s.w>s.h){bx=s.x+Math.random()*s.w;by=s.y+(side>0?s.h+25:-35)+Math.random()*10;}
+      else{bx=s.x+(side>0?s.w+25:-35)+Math.random()*10;by=s.y+Math.random()*s.h;}
       if(bx>30&&bx<mw-100&&by>30&&by<mh-30){
-        const isGold=Math.random()<0.08;
-        books.push({x:bx,y:by,w:14,h:14,collected:false,type:isGold?'gold':'book'});
+        books.push({x:bx,y:by,w:14,h:14,collected:false,type:Math.random()<L.goldRate?'gold':'book'});
       }
     }
+  }
+  // Extra scattered books in open areas
+  for(let i=0;i<Math.floor(mw*mh/20000);i++){
+    const bx=60+Math.random()*(mw-180),by=60+Math.random()*(mh-120);
+    books.push({x:bx,y:by,w:14,h:14,collected:false,type:Math.random()<0.2?'gold':'book'});
   }
 
   return {shelves, books, cashRegister, w:mw, h:mh};
@@ -279,20 +310,21 @@ class Cart {
 // ============================================================
 class Guard {
   constructor(x,y){
-    this.x=x;this.y=y;this.angle=Math.random()>0.5?0:Math.PI/2;
-    this.speed=1.2+Math.random()*0.5;this.t=0;
-    this.alertT=0; // 0=patrol, >0=chasing
-    this.prevX=x;this.prevY=y;
+    this.x=x;this.y=y;this.angle=[0,Math.PI/2,Math.PI,-Math.PI/2][Math.floor(Math.random()*4)];
+    this.speed=1.2;this.baseSpeed=1.2;this.baseSight=180;this.t=0;
+    this.alertT=0;
   }
   update(shelves,map,player){
     this.t++;
     const dx=player.x-this.x,dy=player.y-this.y;
     const dist=Math.hypot(dx,dy);
-    if(dist<180)this.alertT=Math.min(this.alertT+2,120);
+    if(dist<(this.baseSight||180))this.alertT=Math.min(this.alertT+2,120);
     else this.alertT=Math.max(this.alertT-1,0);
     if(this.alertT>30){
       this.angle=Math.atan2(dy,dx);
-      this.speed=2+this.alertT*0.005;
+      this.speed=(this.baseSpeed||1.2)*1.5+this.alertT*0.004;
+    } else {
+      this.speed=this.baseSpeed||1.2;
     }
     const vx=Math.cos(this.angle)*this.speed;
     const vy=Math.sin(this.angle)*this.speed;
@@ -360,42 +392,35 @@ class Guard {
 const G = {
   state:'menu', menuT:0, stateT:0, pauseSel:0,
   map:null, player:null, guards:[], tireMarks:[],
-  score:0, delivered:0, goal:150, timeLeft:0, totalTime:90,
-  lives:3, level:0, totalLevels:3,
+  score:0, delivered:0, goal:100, timeLeft:0, totalTime:90,
+  lives:3, level:0, totalLevels:5,
 };
-const levelNames=['SZYBKIE ZAKUPY','GODZINY SZCZYTU','CZARNY PIĄTEK'];
+const levelNames=['TUTORIAL','ZAKUPY','GODZINY SZCZYTU','LABIRYNT','CZARNY PIĄTEK'];
+const levelDesc=['Poznaj sklep','Regularne zakupy','Tłum w alejkach','Zagubiony w Empiku','Totalna wyprzedaż!'];
 const levelCfg=[
-  {guards:3, time:90, books:'normal', goal:150},
-  {guards:5, time:75, books:'more', goal:250},
-  {guards:8, time:60, books:'chaos', goal:400},
+  {guards:1, time:120, goal:80,  guardSpeed:1.0, guardSight:140},
+  {guards:3, time:100, goal:150, guardSpeed:1.2, guardSight:160},
+  {guards:5, time:90,  goal:220, guardSpeed:1.4, guardSight:180},
+  {guards:6, time:80,  goal:280, guardSpeed:1.6, guardSight:200},
+  {guards:9, time:70,  goal:350, guardSpeed:1.8, guardSight:220},
 ];
 
 function startLevel(n){
   G.level=n;G.stateT=0;
-  G.map=generateMap();
-  G.player=new Cart(80,G.map.h/2,0);
+  const cfg=levelCfg[n]||levelCfg[0];
+  G.map=generateMap(n);
+  G.player=new Cart(50,G.map.h/2,0);
   cam.x=G.player.x-W/2;cam.y=G.player.y-H/2;
   G.guards=[];G.tireMarks=[];G.score=0;G.delivered=0;G.lives=3;
-  G.goal=(levelCfg[n]||levelCfg[0]).goal;
-  const cfg=levelCfg[n]||levelCfg[0];
-  G.timeLeft=cfg.time*60;
-  G.totalTime=cfg.time;
-  if(cfg.books==='more'){
-    for(let i=0;i<20;i++){
-      const bx=100+Math.random()*(G.map.w-300),by=100+Math.random()*(G.map.h-200);
-      G.map.books.push({x:bx,y:by,w:14,h:14,collected:false,type:Math.random()<0.12?'gold':'book'});
-    }
-  } else if(cfg.books==='chaos'){
-    for(let i=0;i<40;i++){
-      const bx=100+Math.random()*(G.map.w-300),by=100+Math.random()*(G.map.h-200);
-      G.map.books.push({x:bx,y:by,w:14,h:14,collected:false,type:Math.random()<0.15?'gold':'book'});
-    }
-  }
-  // Guards
+  G.goal=cfg.goal;G.timeLeft=cfg.time*60;G.totalTime=cfg.time;
+  // Spawn guards away from player
   for(let i=0;i<cfg.guards;i++){
-    const gx=200+Math.random()*(G.map.w-400);
-    const gy=200+Math.random()*(G.map.h-400);
-    G.guards.push(new Guard(gx,gy));
+    let gx,gy;do{
+      gx=150+Math.random()*(G.map.w-300);gy=150+Math.random()*(G.map.h-300);
+    }while(Math.hypot(gx-G.player.x,gy-G.player.y)<200);
+    const g=new Guard(gx,gy);
+    g.speed=cfg.guardSpeed;g.baseSight=cfg.guardSight;
+    G.guards.push(g);
   }
   G.state='playing';
 }
@@ -674,17 +699,18 @@ function drawLevelSelect(){
   ctx.fillText('WYBIERZ POZIOM',W/2,H*0.15);
   for(let i=0;i<G.totalLevels;i++){
     const sel=i===G.selectedLevel;
-    const cx2=W/2-240+i*180,cy2=H*0.35;
+    const cw=130,cx2=W/2-(G.totalLevels*cw+(G.totalLevels-1)*12)/2+i*(cw+12),cy2=H*0.32;
     const hover=sel?Math.sin(G.menuT*4)*3:0;
-    fRect(ctx,cx2,cy2+hover,150,140,sel?'rgba(255,255,255,0.95)':'rgba(255,255,255,0.7)',sel?CFG.C.empikRed:CFG.C.shelf);
-    ctx.font='bold 40px monospace';ctx.fillStyle=sel?CFG.C.gold:CFG.C.text+'44';
-    ctx.fillText(''+(i+1),cx2+75,cy2+hover+55);
-    ctx.font='bold 11px monospace';ctx.fillStyle=sel?CFG.C.empikRed:CFG.C.text+'44';
-    ctx.fillText(levelNames[i],cx2+75,cy2+hover+80);
-    ctx.font='11px monospace';ctx.fillStyle=sel?CFG.C.text:CFG.C.text+'44';
-    ctx.fillText(levelCfg[i].guards+' ochroniarz'+(levelCfg[i].guards>1?'y':''),cx2+75,cy2+hover+100);
-    ctx.fillText(levelCfg[i].time+'s',cx2+75,cy2+hover+116);
-    if(sel){ctx.fillStyle=CFG.C.empikRed;ctx.beginPath();ctx.moveTo(cx2+75,cy2+hover-6);ctx.lineTo(cx2+67,cy2+hover-16);ctx.lineTo(cx2+83,cy2+hover-16);ctx.closePath();ctx.fill();}
+    fRect(ctx,cx2,cy2+hover,cw,150,sel?'rgba(255,255,255,0.95)':'rgba(255,255,255,0.7)',sel?CFG.C.empikRed:CFG.C.shelf);
+    ctx.font='bold 32px monospace';ctx.fillStyle=sel?CFG.C.gold:CFG.C.text+'44';
+    ctx.fillText(''+(i+1),cx2+cw/2,cy2+hover+40);
+    ctx.font='bold 10px monospace';ctx.fillStyle=sel?CFG.C.empikRed:CFG.C.text+'44';
+    ctx.fillText(levelNames[i],cx2+cw/2,cy2+hover+62);
+    ctx.font='9px monospace';ctx.fillStyle=sel?CFG.C.text:CFG.C.text+'44';
+    ctx.fillText(levelDesc[i],cx2+cw/2,cy2+hover+78);
+    ctx.fillText(levelCfg[i].guards+' ochr. | '+levelCfg[i].time+'s',cx2+cw/2,cy2+hover+95);
+    ctx.fillText('cel: '+levelCfg[i].goal+' pkt',cx2+cw/2,cy2+hover+110);
+    if(sel){ctx.fillStyle=CFG.C.empikRed;ctx.beginPath();ctx.moveTo(cx2+cw/2,cy2+hover-6);ctx.lineTo(cx2+cw/2-8,cy2+hover-16);ctx.lineTo(cx2+cw/2+8,cy2+hover-16);ctx.closePath();ctx.fill();}
   }
   ctx.font='bold 20px monospace';ctx.fillStyle=CFG.C.gold;
   ctx.globalAlpha=0.6+Math.sin(G.menuT*4)*0.4;
