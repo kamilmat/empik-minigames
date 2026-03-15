@@ -627,7 +627,7 @@ const G = {
   state:'menu', level:0, score:0, lives:CFG.MAX_LIVES, totalLevels:5,
   player:null, platforms:[], enemies:[], collectibles:[], turrets:[], bullets:[],
   exit:null, lw:0, lh:0, menuT:0, stateT:0,
-  selectedLevel:0,
+  selectedLevel:0, pauseSel:0,
   pages:Array.from({length:30},()=>({x:Math.random()*2000,y:Math.random()*2000,speed:0.5+Math.random()*1.5,rot:Math.random()*6.28,rs:(Math.random()-0.5)*0.02})),
 };
 const levelNames=['PIERWSZA STRONA','CZYTELNIA','WIEŻA OPOWIEŚCI','BURZA HAŁASU','OSTATNI ROZDZIAŁ'];
@@ -970,6 +970,40 @@ function drawLvlTitle(){
 }
 
 // ============================================================
+// PAUSE SCREEN
+// ============================================================
+function drawPause(){
+  G.menuT+=0.02;
+  // Dim the game underneath
+  ctx.fillStyle='rgba(0,0,0,0.5)';ctx.fillRect(0,0,W,H);
+  // Panel
+  const pw=320,ph=260,px2=W/2-pw/2,py2=H/2-ph/2;
+  fRect(ctx,px2,py2,pw,ph,'rgba(255,255,255,0.95)',CFG.C.empikRed);
+  ctx.save();ctx.textAlign='center';
+  // Title
+  ctx.font='bold 32px monospace';ctx.fillStyle=CFG.C.empikRed;
+  ctx.fillText('PAUZA',W/2,py2+45);
+  // Menu options
+  const opts=['KONTYNUUJ','RESTART','WYJDŹ DO MENU'];
+  for(let i=0;i<3;i++){
+    const oy=py2+90+i*52;
+    const sel=G.pauseSel===i;
+    if(sel){
+      fRect(ctx,px2+20,oy-18,pw-40,40,CFG.C.empikRed);
+      ctx.font='bold 18px monospace';ctx.fillStyle=CFG.C.white;
+    } else {
+      fRect(ctx,px2+20,oy-18,pw-40,40,'rgba(0,0,0,0.05)',CFG.C.outline+'44');
+      ctx.font='18px monospace';ctx.fillStyle=CFG.C.text;
+    }
+    ctx.fillText(opts[i],W/2,oy+6);
+  }
+  // Hint
+  ctx.font='11px monospace';ctx.fillStyle=CFG.C.text+'88';
+  ctx.fillText('↑↓ wybierz  •  ENTER potwierdź  •  ESC wróć',W/2,py2+ph-20);
+  ctx.restore();
+}
+
+// ============================================================
 // UPDATE
 // ============================================================
 function updateGame(){
@@ -1025,8 +1059,21 @@ addEventListener('keydown',e=>{
     else if(G.state==='victory'&&G.stateT>90){Audio.menu();G.state='menu';G.menuT=0;particles.length=0;}
   }
   if(e.code==='Escape'){
-    if(G.state==='levelselect'){Audio.select();G.state='menu';G.menuT=0;}
+    if(G.state==='playing'){Audio.select();G.state='paused';G.pauseSel=0;}
+    else if(G.state==='paused'){Audio.select();G.state='playing';}
+    else if(G.state==='levelselect'){Audio.select();G.state='menu';G.menuT=0;}
     else if(G.state==='gameover'||G.state==='levelcomplete'){Audio.select();G.state='levelselect';G.stateT=0;particles.length=0;}
+  }
+  // Pause menu navigation
+  if(G.state==='paused'){
+    if(e.code==='ArrowUp'||e.code==='KeyW'){G.pauseSel=(G.pauseSel+2)%3;Audio.select();}
+    if(e.code==='ArrowDown'||e.code==='KeyS'){G.pauseSel=(G.pauseSel+1)%3;Audio.select();}
+    if(e.code==='Enter'||e.code==='Space'){
+      Audio.menu();
+      if(G.pauseSel===0)G.state='playing';
+      else if(G.pauseSel===1){restartGame();}
+      else{G.state='levelselect';G.stateT=0;particles.length=0;}
+    }
   }
   if(G.state==='levelselect'){
     if((e.code==='ArrowRight'||e.code==='KeyD')&&!lsRight){lsRight=true;G.selectedLevel=Math.min(G.totalLevels-1,G.selectedLevel+1);Audio.select();}
@@ -1052,6 +1099,7 @@ function loop(now){
     case'menu':drawMenu();break;
     case'levelselect':drawLevelSelect();break;
     case'playing':updateGame();drawGame();break;
+    case'paused':drawGame();drawPause();break;
     case'gameover':updateGame();drawGame();drawGameOver();break;
     case'levelcomplete':
       drawBG();drawLvlComplete();
