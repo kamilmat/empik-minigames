@@ -685,14 +685,14 @@ function drawBG(){
   ctx.fillStyle='rgba(0,0,0,0.015)';
   const gy=(-cam.y*0.03)%40;
   for(let y=gy;y<H;y+=40)ctx.fillRect(0,y,W,1);
-  // Back wall shelves (far — faded, small)
-  drawStoreShelf(0.04,0.35,'#c8b8a0','#b0a088',300,550);
+  // Back wall shelves (far — very faded)
+  drawStoreShelf(0.04,0.15,'#c8b8a0',300,500);
   // Mid shelves
-  drawStoreShelf(0.1,0.45,'#b8a890','#a09478',200,400);
+  drawStoreShelf(0.1,0.25,'#b8a890',200,380);
   // Empik signage in background
   drawEmpikSigns();
-  // Front shelves (closer, more detail)
-  drawStoreShelf(0.18,0.5,'#a89880','#907860',130,280);
+  // Front shelves (closer)
+  drawStoreShelf(0.18,0.35,'#a89880',130,260);
   // Floor
   const floorY=H*0.85;
   ctx.fillStyle='#c0b098';ctx.fillRect(0,floorY,W,H-floorY);
@@ -704,33 +704,30 @@ function drawBG(){
   // Falling pages
   drawFallingPages();
 }
-function drawStoreShelf(par,den,shelfCol,bookAreaCol,mh,xh){
-  const seed=par*1000,ox=-cam.x*par,bw=90,cnt=Math.ceil(W/bw)+3,si=Math.floor(-ox/bw);
-  const bookCols=['#e63946','#2980b9','#27ae60','#8e44ad','#e67e22','#d4a017','#1abc9c','#f39c12'];
-  const alpha=0.3+par*2; // closer = more opaque
-  ctx.globalAlpha=Math.min(alpha,0.7);
+function drawStoreShelf(par,alpha,shelfCol,mh,xh){
+  const seed=par*1000,ox=-cam.x*par,bw=100;
+  const si=Math.floor(-ox/bw)-2,cnt=Math.ceil(W/bw)+5;
+  const bookCols=['#c0392b','#2471a3','#1e8449','#7d3c98','#d4a017','#e67e22','#1abc9c','#b03a2e'];
+  ctx.globalAlpha=alpha;
   for(let i=si;i<si+cnt;i++){
-    const r=prand(i+seed);if(r>=den)continue;
-    const h=mh+prand(i*7+seed)*(xh-mh),sx=i*bw+ox;
-    // Shelf unit frame
-    ctx.fillStyle=shelfCol;ctx.fillRect(sx,H-h,bw-8,h);
-    // Shelf planks + books per row
-    const rowH=22;
-    for(let ry=H-h+6;ry<H-8;ry+=rowH+5){
-      // Plank
-      ctx.fillStyle=shelfCol;ctx.fillRect(sx,ry+rowH,bw-8,4);
-      // Books in this row
+    const h=mh+prand(i*7+seed)*(xh-mh);
+    const sx=i*bw+ox;
+    if(sx>W+bw||sx<-bw)continue;
+    // Shelf unit — solid block
+    ctx.fillStyle=shelfCol;ctx.fillRect(sx,H-h,bw-10,h);
+    // Shelf planks + book shapes
+    const rowH=20;
+    for(let ry=H-h+5;ry<H-8;ry+=rowH+4){
+      ctx.fillStyle=shelfCol;ctx.fillRect(sx,ry+rowH,bw-10,3);
       let bx2=sx+3;
-      while(bx2<sx+bw-14){
-        const bwid=3+prand(bx2*13+ry*7+seed)*5;
+      while(bx2<sx+bw-16){
+        const bwid=4+prand(bx2*13+ry*7+seed)*4;
         const ci=Math.floor(prand(bx2*7+ry*3+seed)*bookCols.length);
         ctx.fillStyle=bookCols[ci];
         ctx.fillRect(bx2,ry+1,bwid,rowH-1);
         bx2+=bwid+1;
       }
     }
-    // Top edge
-    ctx.fillStyle='rgba(255,255,255,0.15)';ctx.fillRect(sx,H-h,bw-8,3);
   }
   ctx.globalAlpha=1;
 }
