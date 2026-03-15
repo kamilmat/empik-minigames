@@ -87,7 +87,7 @@ function generateMap(level){
     {mw:800,mh:600,shelves:[
       {x:200,y:80,w:35,h:140},{x:200,y:280,w:35,h:140},{x:200,y:460,w:35,h:100},
       {x:420,y:80,w:35,h:180},{x:420,y:340,w:35,h:120},
-    ],cashX:700,cashY:270,goldRate:0.15,booksPerShelf:4},
+    ],cashX:700,cashY:270,goldRate:0.15,booksPerShelf:2},
     // L2: REGULARNE ZAKUPY — medium, classic aisles
     {mw:1200,mh:900,shelves:[
       {x:150,y:70,w:35,h:160},{x:150,y:290,w:35,h:160},{x:150,y:510,w:35,h:160},{x:150,y:700,w:35,h:120},
@@ -96,7 +96,7 @@ function generateMap(level){
       {x:810,y:100,w:35,h:180},{x:810,y:350,w:35,h:180},{x:810,y:600,w:35,h:160},
       // Horizontal displays
       {x:200,y:780,w:180,h:35},{x:500,y:780,w:180,h:35},
-    ],cashX:1080,cashY:420,goldRate:0.1,booksPerShelf:4},
+    ],cashX:1080,cashY:420,goldRate:0.1,booksPerShelf:2},
     // L3: GODZINY SZCZYTU — bigger, tighter aisles, more shelves
     {mw:1400,mh:1000,shelves:[
       {x:120,y:60,w:35,h:140},{x:120,y:250,w:35,h:140},{x:120,y:440,w:35,h:140},{x:120,y:630,w:35,h:140},{x:120,y:800,w:35,h:120},
@@ -107,7 +107,7 @@ function generateMap(level){
       {x:1020,y:100,w:35,h:200},{x:1020,y:380,w:35,h:200},{x:1020,y:650,w:35,h:160},
       // Display islands
       {x:250,y:850,w:160,h:35},{x:550,y:880,w:160,h:35},{x:850,y:850,w:160,h:35},
-    ],cashX:1280,cashY:480,goldRate:0.1,booksPerShelf:3},
+    ],cashX:1280,cashY:480,goldRate:0.1,booksPerShelf:2},
     // L4: LABIRYNT — maze-like, dead ends, tricky
     {mw:1400,mh:1100,shelves:[
       // Outer maze walls
@@ -124,7 +124,7 @@ function generateMap(level){
       {x:1050,y:500,w:35,h:250},{x:900,y:500,w:180,h:35},
       {x:300,y:850,w:35,h:180},{x:300,y:850,w:250,h:35},
       {x:100,y:750,w:150,h:35},{x:500,y:900,w:35,h:140},
-    ],cashX:1250,cashY:750,goldRate:0.12,booksPerShelf:3},
+    ],cashX:1250,cashY:750,goldRate:0.12,booksPerShelf:2},
     // L5: CZARNY PIĄTEK — huge, chaotic, lots of everything
     {mw:1800,mh:1400,shelves:[
       // Dense grid of short shelves
@@ -138,7 +138,7 @@ function generateMap(level){
       {x:1400,y:80,w:35,h:200},{x:1400,y:350,w:35,h:200},{x:1400,y:620,w:35,h:200},{x:1400,y:900,w:35,h:200},
       // Display tables
       {x:200,y:1150,w:200,h:35},{x:500,y:1180,w:200,h:35},{x:800,y:1150,w:200,h:35},{x:1100,y:1180,w:200,h:35},
-    ],cashX:1680,cashY:680,goldRate:0.08,booksPerShelf:4},
+    ],cashX:1680,cashY:680,goldRate:0.08,booksPerShelf:2},
   ];
 
   const L=layouts[level]||layouts[0];
@@ -162,7 +162,7 @@ function generateMap(level){
   }
   // Scatter books near shelves (but not inside them)
   for(const s of L.shelves){
-    const nb=L.booksPerShelf+Math.floor(Math.random()*3);
+    const nb=L.booksPerShelf+Math.floor(Math.random()*2);
     for(let i=0;i<nb;i++){
       for(let attempt=0;attempt<5;attempt++){
         const side=Math.random()>0.5?1:-1;
@@ -198,7 +198,7 @@ class Cart {
     this.x=x;this.y=y;this.angle=angle||0;
     this.speed=0;
     this.w=28;this.h=20;
-    this.items=0;this.maxItems=20;
+    this.items=0;this.maxItems=12;
     this.color=CFG.C.cart;this.colorDark=CFG.C.cartDark;
     this.boostCD=0;this.boosting=0;this.catchCD=0;this.t=0;
   }
@@ -228,7 +228,7 @@ class Cart {
   move(shelves,map){
     const vx=Math.cos(this.angle)*this.speed;
     const vy=Math.sin(this.angle)*this.speed;
-    const hw=this.w/2+this.items*0.5+2,hh=this.h/2+this.items*0.5+2;
+    const hw=this.w/2+this.items*0.15+2,hh=this.h/2+this.items*0.15+2;
     // Move X first, resolve collisions
     this.x+=vx;
     for(const s of shelves){
@@ -254,7 +254,7 @@ class Cart {
   }
   draw(cx){
     cx.save();cx.translate(this.x,this.y);cx.rotate(this.angle+Math.PI/2);
-    const grow=this.items*0.4;
+    const grow=this.items*0.15;
     const hw=this.w/2+grow,hh=this.h/2+grow;
     const OL=CFG.C.outline;
 
