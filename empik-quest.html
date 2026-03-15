@@ -327,35 +327,59 @@ class Player {
     cx.strokeStyle=CFG.C.shelfDark;cx.lineWidth=2;cx.beginPath();
     cx.moveTo(f>0?px+this.w-4:px+4,py+12);cx.lineTo(f>0?px+6:px+this.w-6,py+this.h-18);cx.stroke();
 
-    // ARMS
+    // ARMS — context-sensitive poses
+    const isJumping=!this.onGround&&!isDash;
     const armSwing=this.onGround&&Math.abs(this.vx)>0.5?Math.sin(this.af*0.35)*4:0;
-    cx.globalAlpha=0.6;
-    fRect(cx,f>0?px-2:px+this.w-3,py+13-armSwing,5,13,torsoCol,OL);
-    cx.globalAlpha=1;
-    fRect(cx,f>0?px+this.w-3:px-2,py+13+armSwing,5,13,torsoCol,OL);
-    // Hand holding book
-    const hx=f>0?px+this.w-2:px-4;
-    fRect(cx,hx,py+24+armSwing,6,5,CFG.C.empikRed,OL);
-    cx.fillStyle=CFG.C.page;cx.fillRect(hx+2,py+25+armSwing,3,3);
 
-    // BACKPACK — grows with collected items, shows contents
-    const bpx=f>0?px-5:px+this.w;
-    const bpBase=10;
-    const bpExtra=Math.min(collected,12)*2; // grows up to +24px tall
-    const bph=bpBase+bpExtra;
-    const bpw=6+Math.min(collected,12);
-    const bpy=py+24-bpExtra;
-    fRect(cx,bpx,bpy,bpw,bph,'#5a3a1a',OL);
-    // Backpack flap
-    fRect(cx,bpx,bpy-2,bpw,4,'#7a5230',OL);
-    // Items visible inside backpack
-    const itemColors=['#e63946','#2980b9','#27ae60','#8e44ad','#e67e22','#d4a017','#1abc9c','#c0392b','#2a9d8f','#f39c12','#e63946','#2980b9'];
-    const shown=Math.min(collected,12);
+    // Back arm (always behind body)
+    cx.globalAlpha=0.6;
+    if(isDash){
+      // Dash: back arm stretched in dash direction
+      fRect(cx,f>0?px+this.w-2:px-7,py+15,8,4,torsoCol,OL);
+    } else if(isJumping){
+      // Jump: back arm normal
+      fRect(cx,f>0?px-2:px+this.w-3,py+15,5,11,torsoCol,OL);
+    } else {
+      fRect(cx,f>0?px-2:px+this.w-3,py+13-armSwing,5,13,torsoCol,OL);
+    }
+    cx.globalAlpha=1;
+
+    // Front arm
+    if(isDash){
+      // Dash: front arm stretched in dash direction
+      fRect(cx,f>0?px+this.w-1:px-8,py+13,9,4,torsoCol,OL);
+      // Fist at end
+      fCirc(cx,f>0?px+this.w+7:px-8,py+15,3,torsoCol,OL);
+    } else if(isJumping){
+      // Jump: one arm raised up!
+      fRect(cx,f>0?px+this.w-3:px-2,py+5,5,9,torsoCol,OL);
+      // Hand up
+      fCirc(cx,f>0?px+this.w:px,py+4,3,'#f0c8a0',OL);
+    } else {
+      fRect(cx,f>0?px+this.w-3:px-2,py+13+armSwing,5,13,torsoCol,OL);
+      // Hand holding basket handle
+      cx.strokeStyle='#5a3a1a';cx.lineWidth=1.5;
+      const hx=f>0?px+this.w:px-3;
+      cx.beginPath();cx.arc(hx,py+26+armSwing,3,0,Math.PI);cx.stroke();
+    }
+
+    // SHOPPING BASKET — grows with collected items
+    const bkx=f>0?px+this.w-3:px-10;
+    const bky=py+26+(this.onGround?armSwing:0);
+    const bkw=10+Math.min(collected,10);
+    const bkh=6+Math.min(collected,10);
+    // Basket body (red plastic, Empik style)
+    fRect(cx,bkx,bky,bkw,bkh,'#d03040',OL);
+    // Basket rim
+    cx.fillStyle='#e04050';cx.fillRect(bkx,bky,bkw,2);
+    // Items peeking out of basket
+    const shown=Math.min(collected,8);
+    const itemCols=['#e63946','#2980b9','#27ae60','#8e44ad','#e67e22','#d4a017','#1abc9c','#c0392b'];
     for(let bi=0;bi<shown;bi++){
-      const iy=bpy+bph-4-bi*2;
-      if(iy<bpy+2)break;
-      cx.fillStyle=itemColors[bi%itemColors.length];
-      cx.fillRect(bpx+1,iy,bpw-2,2);
+      const ix=bkx+2+bi*(bkw-4)/Math.max(shown,1);
+      const ih=2+prand(bi*7+this.cseed||bi)*3;
+      cx.fillStyle=itemCols[bi%itemCols.length];
+      cx.fillRect(ix,bky-ih,3,ih);
     }
 
     // HEAD
@@ -550,42 +574,41 @@ class Collectible {
 }
 
 // ============================================================
-// EXIT PORTAL — Bookstore door
+// EXIT — Empik checkout (kasa)
 // ============================================================
 class ExitPortal {
-  constructor(x,y){this.x=x;this.y=y;this.w=40;this.h=56;this.t=0;this.rings=[];}
-  update(){this.t+=0.05;if(this.t%0.3<0.06)this.rings.push({r:5,a:1});this.rings=this.rings.filter(r=>{r.r+=0.6;r.a-=0.015;return r.a>0;});}
+  constructor(x,y){this.x=x;this.y=y;this.w=50;this.h=56;this.t=0;this.rings=[];}
+  update(){this.t+=0.05;if(this.t%0.4<0.06)this.rings.push({r:5,a:1});this.rings=this.rings.filter(r=>{r.r+=0.5;r.a-=0.012;return r.a>0;});}
   draw(cx){
     const mx=this.x+this.w/2,my=this.y+this.h/2;
+    const OL=CFG.C.outline;
     cx.save();
-    // Expanding rings (subtle)
-    for(const r of this.rings){cx.strokeStyle=CFG.C.gold;cx.globalAlpha=r.a*0.3;cx.lineWidth=2;cx.beginPath();cx.arc(mx,my,r.r,0,6.28);cx.stroke();}
+    // Subtle rings
+    for(const r of this.rings){cx.strokeStyle=CFG.C.gold;cx.globalAlpha=r.a*0.2;cx.lineWidth=2;cx.beginPath();cx.arc(mx,my,r.r,0,6.28);cx.stroke();}
     cx.globalAlpha=1;
-    // Door frame
-    cx.fillStyle=CFG.C.shelfDark;cx.strokeStyle=CFG.C.outline;cx.lineWidth=3;
-    cx.beginPath();cx.moveTo(this.x,this.y+this.h);cx.lineTo(this.x,this.y+10);
-    cx.quadraticCurveTo(mx,this.y-6,this.x+this.w,this.y+10);cx.lineTo(this.x+this.w,this.y+this.h);cx.closePath();cx.fill();cx.stroke();
-    // Inner door (lighter)
-    cx.fillStyle=CFG.C.shelf;
-    cx.beginPath();cx.moveTo(this.x+4,this.y+this.h);cx.lineTo(this.x+4,this.y+14);
-    cx.quadraticCurveTo(mx,this.y+1,this.x+this.w-4,this.y+14);cx.lineTo(this.x+this.w-4,this.y+this.h);cx.closePath();cx.fill();
-    // Warm light from inside
-    const lg=cx.createLinearGradient(mx,this.y+10,mx,this.y+this.h);
-    lg.addColorStop(0,CFG.C.gold+'66');lg.addColorStop(1,CFG.C.gold+'11');
-    cx.fillStyle=lg;
-    cx.beginPath();cx.moveTo(this.x+6,this.y+this.h);cx.lineTo(this.x+6,this.y+16);
-    cx.quadraticCurveTo(mx,this.y+4,this.x+this.w-6,this.y+16);cx.lineTo(this.x+this.w-6,this.y+this.h);cx.closePath();cx.fill();
-    // "empik" text above door
-    cx.fillStyle=CFG.C.empikRed;cx.font='bold 10px monospace';cx.textAlign='center';
-    cx.fillText('empik',mx,this.y+8);cx.textAlign='left';
-    // Open book icon
-    const by=my+Math.sin(this.t*2)*3;
-    cx.fillStyle=CFG.C.page;
-    cx.beginPath();cx.moveTo(mx,by-2);cx.quadraticCurveTo(mx-10,by-6,mx-12,by+6);cx.lineTo(mx,by+4);cx.closePath();cx.fill();
-    cx.beginPath();cx.moveTo(mx,by-2);cx.quadraticCurveTo(mx+10,by-6,mx+12,by+6);cx.lineTo(mx,by+4);cx.closePath();cx.fill();
-    cx.strokeStyle=CFG.C.outline;cx.lineWidth=1.5;
-    cx.beginPath();cx.moveTo(mx,by-2);cx.quadraticCurveTo(mx-10,by-6,mx-12,by+6);cx.lineTo(mx,by+4);cx.stroke();
-    cx.beginPath();cx.moveTo(mx,by-2);cx.quadraticCurveTo(mx+10,by-6,mx+12,by+6);cx.lineTo(mx,by+4);cx.stroke();
+    // Counter/desk
+    fRect(cx,this.x,this.y+this.h-20,this.w,20,'#8B5E3C',OL);
+    // Counter top
+    cx.fillStyle='#A87B52';cx.fillRect(this.x+2,this.y+this.h-20,this.w-4,3);
+    // Cash register body
+    fRect(cx,mx-12,this.y+this.h-38,24,18,'#404050',OL);
+    // Register screen
+    fRect(cx,mx-8,this.y+this.h-35,16,8,'#80e890');
+    // Screen text
+    cx.fillStyle='#206030';cx.font='bold 6px monospace';cx.textAlign='center';
+    cx.fillText('KASA',mx,this.y+this.h-29);cx.textAlign='left';
+    // Register buttons
+    cx.fillStyle='#e63946';cx.fillRect(mx-6,this.y+this.h-25,4,3);
+    cx.fillStyle='#2980b9';cx.fillRect(mx,this.y+this.h-25,4,3);
+    cx.fillStyle='#27ae60';cx.fillRect(mx-6,this.y+this.h-21,10,2);
+    // "empik" sign above
+    const signY=this.y+8+Math.sin(this.t*1.5)*2;
+    fRect(cx,mx-22,signY,44,14,CFG.C.empikRed,OL);
+    cx.fillStyle=CFG.C.white;cx.font='bold 10px monospace';cx.textAlign='center';
+    cx.fillText('empik',mx,signY+11);cx.textAlign='left';
+    // Arrow pointing down
+    cx.fillStyle=CFG.C.gold;
+    cx.beginPath();cx.moveTo(mx,signY+18);cx.lineTo(mx-5,signY+14);cx.lineTo(mx+5,signY+14);cx.closePath();cx.fill();
     cx.restore();
   }
 }
