@@ -1331,18 +1331,29 @@ function drawLevelSummary(){
   ctx.font='12px monospace';ctx.fillStyle=CFG.C.text+'88';
   ctx.fillText(stars===3?'PERFEKCYJNIE!':stars===2?'DOBRA ROBOTA!':'UKOŃCZONO',W/2,starY+30);
 
-  // Paragon animation (receipt)
+  // Paragon animation (receipt) — rolls out from top
   if(G.stateT>30){
-    const rh=Math.min((G.stateT-30)*2,80);
-    const rx=W/2+130,ry=py2+60;
-    fRect(ctx,rx,ry,60,rh,CFG.C.page,CFG.C.outline);
-    ctx.font='6px monospace';ctx.fillStyle=CFG.C.text;ctx.textAlign='left';
-    if(rh>15)ctx.fillText('EMPIK',rx+5,ry+12);
-    if(rh>25)ctx.fillText('--------',rx+5,ry+20);
-    if(rh>35)ctx.fillText(`KSI: ${gotC}`,rx+5,ry+30);
-    if(rh>45)ctx.fillText(`PKT: ${G.score}`,rx+5,ry+40);
-    if(rh>60)ctx.fillText('--------',rx+5,ry+52);
-    if(rh>70)ctx.fillText('DZIEKUJEMY!',rx+3,ry+62);
+    const rh=Math.min((G.stateT-30)*3,180);
+    const rw=130,rx=W/2+pw/2-rw-10,ry=py2+30;
+    // Paper
+    fRect(ctx,rx,ry,rw,rh,CFG.C.page,CFG.C.outline);
+    // Torn bottom edge
+    if(rh>=180){
+      ctx.fillStyle=CFG.C.page;
+      for(let tx=rx;tx<rx+rw;tx+=6){ctx.fillRect(tx,ry+rh-1,4,2+Math.sin(tx)*1.5);}
+    }
+    ctx.textAlign='left';
+    if(rh>20){ctx.font='bold 14px monospace';ctx.fillStyle=CFG.C.empikRed;ctx.fillText('empik',rx+rw/2-20,ry+18);}
+    if(rh>35){ctx.font='10px monospace';ctx.fillStyle=CFG.C.text+'88';ctx.fillText('PARAGON FISKALNY',rx+10,ry+34);}
+    if(rh>50){ctx.fillStyle=CFG.C.text;ctx.fillRect(rx+8,ry+40,rw-16,1);}
+    if(rh>65){ctx.font='12px monospace';ctx.fillStyle=CFG.C.text;ctx.fillText(`Książki:  ${gotC}`,rx+10,ry+58);}
+    if(rh>80){ctx.fillText(`Nutki:    ${G.collectibles.filter(c=>c.type==='health'&&c.collected).length}`,rx+10,ry+74);}
+    if(rh>95){ctx.fillText(`Złote:    ${G.collectibles.filter(c=>c.type==='gold'&&c.collected).length}`,rx+10,ry+90);}
+    if(rh>110){ctx.fillStyle=CFG.C.text;ctx.fillRect(rx+8,ry+98,rw-16,1);}
+    if(rh>125){ctx.font='bold 13px monospace';ctx.fillStyle=CFG.C.text;ctx.fillText(`SUMA: ${G.score} pkt`,rx+10,ry+116);}
+    if(rh>145){ctx.fillStyle=CFG.C.text;ctx.fillRect(rx+8,ry+124,rw-16,1);}
+    if(rh>160){ctx.font='11px monospace';ctx.fillStyle=CFG.C.text+'88';ctx.fillText('DZIĘKUJEMY ZA',rx+10,ry+140);}
+    if(rh>172){ctx.fillText('ZAKUPY W EMPIK!',rx+10,ry+154);}
     ctx.textAlign='center';
   }
 
