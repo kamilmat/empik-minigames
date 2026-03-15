@@ -455,6 +455,8 @@ function updateCam(){
 // ============================================================
 function drawMap(){
   const m=G.map;
+  // Fill entire screen first (for small maps)
+  ctx.fillStyle='#8a7a68';ctx.fillRect(0,0,W,H);
   // Floor
   ctx.fillStyle=CFG.C.floor;ctx.fillRect(-cam.x,-cam.y,m.w,m.h);
   // Floor tiles
