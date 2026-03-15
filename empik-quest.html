@@ -915,7 +915,9 @@ function drawLevelSelect(){
 // ============================================================
 function drawGameOver(){
   G.stateT++;ctx.save();ctx.textAlign='center';
-  ctx.fillStyle='rgba(0,0,0,0.02)';ctx.fillRect(0,0,W,H);
+  // Dim background and add panel
+  ctx.fillStyle='rgba(0,0,0,0.4)';ctx.fillRect(0,0,W,H);
+  fRect(ctx,W/2-280,H*0.22,560,H*0.55,'rgba(255,255,255,0.92)',CFG.C.empikRed);
   ctx.font='bold 48px monospace';ctx.fillStyle=CFG.C.empikRed;ctx.strokeStyle=CFG.C.outline;ctx.lineWidth=4;
   ctx.strokeText('HISTORIA ZAGUBIONA',W/2,H*0.33);ctx.fillText('HISTORIA ZAGUBIONA',W/2,H*0.33);
   ctx.font='20px monospace';ctx.fillStyle=CFG.C.gold;ctx.lineWidth=3;
@@ -931,6 +933,8 @@ function drawGameOver(){
 }
 function drawLvlComplete(){
   G.stateT++;ctx.save();ctx.textAlign='center';
+  ctx.fillStyle='rgba(0,0,0,0.3)';ctx.fillRect(0,0,W,H);
+  fRect(ctx,W/2-260,H*0.22,520,H*0.48,'rgba(255,255,255,0.92)',CFG.C.teal);
   ctx.font='bold 44px monospace';ctx.fillStyle=CFG.C.teal;ctx.strokeStyle=CFG.C.outline;ctx.lineWidth=4;
   ctx.strokeText('ROZDZIAŁ UKOŃCZONY',W/2,H*0.33);ctx.fillText('ROZDZIAŁ UKOŃCZONY',W/2,H*0.33);
   ctx.font='22px monospace';ctx.fillStyle=CFG.C.gold;ctx.lineWidth=3;
@@ -941,6 +945,8 @@ function drawLvlComplete(){
 }
 function drawVictory(){
   G.stateT++;ctx.save();ctx.textAlign='center';
+  ctx.fillStyle='rgba(0,0,0,0.3)';ctx.fillRect(0,0,W,H);
+  fRect(ctx,W/2-300,H*0.15,600,H*0.7,'rgba(255,255,255,0.92)',CFG.C.gold);
   ctx.font='bold 52px monospace';ctx.fillStyle=CFG.C.gold;ctx.strokeStyle=CFG.C.outline;ctx.lineWidth=4;
   ctx.strokeText('KSIĘGA OCALONA!',W/2,H*0.26);ctx.fillText('KSIĘGA OCALONA!',W/2,H*0.26);
   ctx.font='bold 26px monospace';ctx.fillStyle=CFG.C.empikRed;ctx.lineWidth=3;
