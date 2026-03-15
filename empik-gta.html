@@ -558,33 +558,33 @@ function updateGame(){
 function drawHUD(){
   ctx.save();
   // Left panel
-  fRect(ctx,10,10,180,82+16,'rgba(255,255,255,0.88)');
-  ctx.strokeStyle=CFG.C.shelf;ctx.lineWidth=2;ctx.strokeRect(10,10,180,82+16);
-  // Goal progress bar
+  fRect(ctx,10,10,180,96,'rgba(255,255,255,0.88)');
+  ctx.strokeStyle=CFG.C.shelf;ctx.lineWidth=2;ctx.strokeRect(10,10,180,96);
+  // Goal label above bar
+  ctx.font='bold 12px monospace';ctx.fillStyle=CFG.C.text;
+  ctx.fillText(`CEL: ${G.delivered} / ${G.goal} pkt`,18,30);
+  // Progress bar
   const pct=Math.min(G.delivered/G.goal,1);
-  ctx.fillStyle='rgba(0,0,0,0.08)';ctx.fillRect(18,18,154,10);
-  ctx.fillStyle=pct>=1?CFG.C.teal:CFG.C.empikRed;ctx.fillRect(18,18,154*pct,10);
-  ctx.strokeStyle=CFG.C.outline;ctx.lineWidth=1;ctx.strokeRect(18,18,154,10);
-  ctx.font='bold 8px monospace';ctx.fillStyle=CFG.C.white;
-  ctx.fillText(`CEL: ${G.delivered}/${G.goal}`,22,26);
+  ctx.fillStyle='rgba(0,0,0,0.1)';ctx.fillRect(18,34,154,8);
+  ctx.fillStyle=pct>=1?CFG.C.teal:CFG.C.empikRed;ctx.fillRect(18,34,154*pct,8);
+  ctx.strokeStyle=CFG.C.outline;ctx.lineWidth=1;ctx.strokeRect(18,34,154,8);
   // Score + cart
   ctx.font='bold 13px monospace';ctx.fillStyle=CFG.C.text;
-  ctx.fillText(`WYNIK: ${G.score}`,18,44);
+  ctx.fillText(`WYNIK: ${G.score}`,18,56);
   ctx.font='12px monospace';ctx.fillStyle=CFG.C.empikRed;
-  ctx.fillText(`KOSZYK: ${G.player.items}/${G.player.maxItems}`,18,58);
-  // Timer
+  ctx.fillText(`KOSZYK: ${G.player.items}/${G.player.maxItems}`,18,72);
+  // Timer + lives
   const secs=Math.ceil(G.timeLeft/60);
   const timeCol=secs<=15?CFG.C.empikRed:CFG.C.text;
   ctx.fillStyle=timeCol;ctx.font='bold 13px monospace';
-  ctx.fillText(`CZAS: ${Math.floor(secs/60)}:${(secs%60).toString().padStart(2,'0')}`,18,74);
-  // Lives
+  ctx.fillText(`CZAS: ${Math.floor(secs/60)}:${(secs%60).toString().padStart(2,'0')}`,18,88);
   ctx.fillStyle=CFG.C.empikRed;ctx.font='12px monospace';
-  for(let i=0;i<G.lives;i++)ctx.fillText('❤',110+i*16,74);
+  for(let i=0;i<G.lives;i++)ctx.fillText('❤',110+i*16,88);
   // Boost bar
   const bcd=G.player.boostCD;
-  ctx.fillStyle='rgba(0,0,0,0.06)';ctx.fillRect(18,80,100,5);
-  ctx.fillStyle=bcd>0?'#ccc':CFG.C.gold;ctx.fillRect(18,80,100*(1-bcd/180),5);
-  ctx.font='8px monospace';ctx.fillStyle=CFG.C.text+'66';ctx.fillText('DOPALACZ',120,86);
+  ctx.fillStyle='rgba(0,0,0,0.06)';ctx.fillRect(18,94,100,5);
+  ctx.fillStyle=bcd>0?'#ccc':CFG.C.gold;ctx.fillRect(18,94,100*(1-bcd/180),5);
+  ctx.font='8px monospace';ctx.fillStyle=CFG.C.text+'66';ctx.fillText('DOPALACZ',120,100);
   // Right — minimap
   const mmw=140,mmh=100,mmx=W-mmw-15,mmy=15;
   fRect(ctx,mmx,mmy,mmw,mmh,'rgba(255,255,255,0.85)');
