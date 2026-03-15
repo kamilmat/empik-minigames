@@ -716,7 +716,10 @@ function drawLevelSelect(){
   ctx.font='bold 36px monospace';ctx.fillStyle=CFG.C.empikRed;
   ctx.fillText('WYBIERZ POZIOM',W/2,H*0.12);
   // Cards in a row (same style as empik-quest)
-  const cardW=140,cardH=170,gap=20;
+  const maxTotalW=W-40;
+  const gap=12;
+  const cardW=Math.min(140,Math.floor((maxTotalW-(G.totalLevels-1)*gap)/G.totalLevels));
+  const cardH=170;
   const totalCW=G.totalLevels*cardW+(G.totalLevels-1)*gap;
   const startX=W/2-totalCW/2;
   const cardsY=H*0.25;
